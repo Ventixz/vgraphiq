@@ -439,7 +439,7 @@ export default {
                 "A sweet palette uses soft tints and pastel colors, such as light pink, mint green, and cream. These colors create a gentle, fresh, and pleasant appearance.",
                 "**Typical use:** Bakeries, children's products, and invitations.",
               ],
-              visual: { d: "swatches", colors: ["#EACBF4", "#D7E9F7", "#FFFAC6", "#FBDCE4", "#CDF6E6"] },
+              visual: { d: "swatches", colors: ["#E9CBF3", "#D7E8F6", "#FFFAC6", "#FBDCE4", "#CEF6E6"] },
             },
             {
               title: "Exotic palette",
