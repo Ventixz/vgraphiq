@@ -148,7 +148,7 @@ body:has(.cg-game) { padding-bottom: 0; }
   .cg-stats dd { font-size: .875rem; }
   .cg-stage-title { font-size: 1.0625rem; }
   .cg-prompt-line { font-size: .875rem; }
-  .cg-feedback { font-size: .875rem; padding: .4rem .75rem; min-height: 2.5rem; }
+  .cg-feedback { font-size: .8125rem; line-height: 1.4; padding: .35rem .6rem; min-height: 2.25rem; }
   .cg-body { padding: var(--s3) var(--s4); }
   .cg-foot { padding: var(--s2) var(--s4); }
   .cg-controls { padding: var(--s3) var(--s4); }
@@ -160,12 +160,13 @@ body:has(.cg-game) { padding-bottom: 0; }
   .cg-wheel-wrap { width: min(220px, 100%); }
   .cg-answers { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
   .cg-answer { min-height: 2.75rem; padding: .5rem .6rem; font-size: .875rem; }
+  .cg-answer { gap: .4rem; } .cg-answer.is-right .cg-key, .cg-answer.is-wrong .cg-key { display: none; }
   .cg-balance { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .cg-rows { gap: var(--s1); }
-  .cg-row { grid-template-columns: 2rem minmax(0, 1fr); gap: var(--s2); padding: .45rem .6rem; }
+  .cg-row { grid-template-columns: 2rem minmax(0, 1fr) auto; gap: var(--s2); padding: .45rem .6rem; }
   .cg-chip { width: 2rem; height: 2rem; }
-  .cg-shares { grid-column: 1 / -1; }
-  .cg-share { flex: 1; min-height: 2.5rem; }
+  .cg-shares { gap: .2rem; }
+  .cg-share { min-width: 2.5rem; min-height: 2.25rem; padding: 0 .35rem; font-size: .8125rem; }
   .cg-mock { min-height: 0; padding: var(--s3); }
   .cg-mock-card { padding: var(--s3); }
   .cg-mock-title { font-size: 1.0625rem; }

@@ -86,3 +86,5 @@ addEventListener("hashchange", route);
 addEventListener("resize", () => paintNav(location.hash.slice(1) || "/"));
 document.fonts?.ready.then(() => paintNav(location.hash.slice(1) || "/"));
 route();
+// fetch the other screens once this one is up, so the first visit to each is instant
+setTimeout(() => ROUTES.forEach(([, load]) => load().catch(() => {})), 800);
