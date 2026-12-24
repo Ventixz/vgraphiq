@@ -1,0 +1,88 @@
+// Hash router + navigation. A view is a function (params) => Element.
+// Optional on the element: .title, .bare (hide nav), .cleanup(), .update(params) -> true when it handled the change itself.
+import { h, icon, calm } from "./ui.js";
+import { get } from "./store.js";
+import { mark, wordmark } from "./logo.js";
+
+const ROUTES = [
+  [/^\/?$/, () => import("./views/home.js"), []],
+  [/^\/(login|register)$/, () => import("./views/auth.js"), ["tab"]],
+  [/^\/modules$/, () => import("./views/modules.js"), []],
+  [/^\/m\/([\w-]+)$/, () => import("./views/module.js"), ["module"]],
+  [/^\/m\/([\w-]+)\/about\/([\w-]+)$/, () => import("./views/about.js"), ["module", "doc"]],
+  [/^\/m\/([\w-]+)\/([\w-]+)(?:\/([\w-]+))?(?:\/(\d+))?$/, () => import("./views/lesson.js"), ["module", "lesson", "step", "n"]],
+  [/^\/play\/bezier(?:\/(\d+))?$/, () => import("./games/bezier.js"), ["level"]],
+  [/^\/play\/color-match$/, () => import("./games/color-match.js"), []],
+  [/^\/play\/harmony$/, () => import("./games/harmony.js"), []],
+  [/^\/dashboard$/, () => import("./views/dashboard.js"), []],
+  [/^\/settings(?:\/([\w-]+))?$/, () => import("./views/settings.js"), ["tab"]],
+];
+const LINKS = [["#/", "Home", "home", /^\/?$/], ["#/modules", "Modules", "modules", /^\/(modules|m\/|play)/], ["#/dashboard", "Dashboard", "chart", /^\/dashboard/], ["#/settings", "Settings", "gear", /^\/settings/]];
+
+const main = document.getElementById("main"), nav = document.getElementById("nav");
+let view = null, viewLoad = null, token = 0;
+
+const ind = h("span", { class: "ind", "aria-hidden": "true" });
+const links = LINKS.map(([href, label, ic]) => h("a", { href }, icon(ic), label));
+nav.append(h("div", { class: "wrap" },
+  h("a", { class: "brand", href: "#/", "aria-label": "VGRAPHIQ home" }, mark(), wordmark()),
+  h("nav", { "aria-label": "Main" }, links, ind)));
+
+function paintNav(path) {
+  let on = null;
+  LINKS.forEach(([, , , re], i) => {
+    if (re.test(path)) { links[i].setAttribute("aria-current", "page"); on = links[i]; } else links[i].removeAttribute("aria-current");
+  });
+  ind.style.opacity = on ? 1 : 0;
+  if (on) ind.style.transform = `translateX(${on.offsetLeft + 14}px) scaleX(${(on.offsetWidth - 28) / 100})`;
+}
+
+const missing = () => {
+  const el = h("div", { class: "wrap stack" }, h("h1", null, "That page isn't here"), h("p", { class: "muted" }, "The link may be old or mistyped."), h("a", { class: "btn primary", href: "#/modules" }, "Go to modules"));
+  el.title = "Not found";
+  return el;
+};
+const broken = () => {
+  const el = h("div", { class: "wrap stack" }, h("h1", null, "This page didn't load"), h("p", { class: "muted" }, "Check your connection, then try again. Your progress is safe."), h("button", { class: "btn primary", onclick: () => location.reload() }, "Try again"));
+  el.title = "Couldn't load";
+  return el;
+};
+
+async function route() {
+  const mine = ++token;
+  let path = location.hash.slice(1) || "/";
+  try { path = decodeURI(path); } catch { /* malformed escape: no route matches, so the not-found view shows */ }
+  if (!get().user && !/^\/(login|register)$/.test(path)) {
+    sessionStorage.setItem("vgraphiq:next", location.hash);
+    return location.replace(get().prefs.lastUser ? "#/login" : "#/register");
+  }
+  const hit = ROUTES.map(([re, load, names]) => [re.exec(path), load, names]).find(([m]) => m);
+  const params = hit ? Object.fromEntries(hit[2].map((n, i) => [n, hit[0][i + 1]])) : {};
+  if (hit && hit[1] === viewLoad && view?.update?.(params)) { document.title = `${view.title} | VGRAPHIQ`; return; }
+
+  let next;
+  try { next = hit ? (await hit[1]()).default(params) : missing(); }
+  catch (e) { console.error(e); next = broken(); }
+  if (mine !== token) return; // a newer navigation won
+  next ||= missing();
+
+  const swap = () => {
+    view?.cleanup?.();
+    view = next; viewLoad = hit?.[1];
+    nav.hidden = !!next.bare;
+    main.replaceChildren(next);
+    document.title = next.title ? `${next.title} | VGRAPHIQ` : "VGRAPHIQ";
+    scrollTo(0, 0);
+    paintNav(path);
+  };
+  const first = !view;
+  if (first || calm() || !document.startViewTransition) swap();
+  else await document.startViewTransition(swap).updateCallbackDone;
+  if (!first) { const t = next.querySelector("h1") || main; t.tabIndex = -1; t.focus({ preventScroll: true }); }
+}
+
+document.querySelector("[data-skip]").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
+addEventListener("hashchange", route);
+addEventListener("resize", () => paintNav(location.hash.slice(1) || "/"));
+document.fonts?.ready.then(() => paintNav(location.hash.slice(1) || "/"));
+route();

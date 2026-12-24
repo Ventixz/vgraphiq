@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="842" viewBox="0 0 1190 842">
+<title>Practice File 02: Curves</title>
+<rect id="paper" width="1190" height="842" fill="#fff"/>
+<text x="48" y="60" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#211a1f">Practice File 02: Curves</text>
+<text x="48" y="90" font-family="Inter, Arial, sans-serif" font-size="15" fill="#5a4c55">Recreate each shape on the your-path layer. Revise until your node count is close to the model.</text>
+<g id="model" fill="none" stroke="#c8d1da" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<g id="circle" transform="translate(22 259) scale(0.520)"><path d="M400 85C496.7 85 575 163.3 575 260C575 356.7 496.7 435 400 435C303.3 435 225 356.7 225 260C225 163.3 303.3 85 400 85Z"/></g>
+<g id="heart" transform="translate(387 259) scale(0.520)"><path d="M400 160C440 90 570 110 570 220C570 310 450 390 400 440C350 390 230 310 230 220C230 110 360 90 400 160Z"/></g>
+<g id="car" transform="translate(752 259) scale(0.520)"><path d="M88 339C121 255 171 239 259 239L302 173C328 135 363 119 445 119C526 119 561 135 586 173L630 239L696 260L712 339L712 384L659 384C659 283 508 283 508 384L291 384C291 283 141 283 141 384L88 384L88 339Z"/><path d="M216 330C245.8 330 270 354.2 270 384C270 413.8 245.8 438 216 438C186.2 438 162 413.8 162 384C162 354.2 186.2 330 216 330Z"/><path d="M583 330C612.8 330 637 354.2 637 384C637 413.8 612.8 438 583 438C553.2 438 529 413.8 529 384C529 354.2 553.2 330 583 330Z"/></g>
+</g>
+<g id="your-path" fill="none" stroke="#d92b3a" stroke-width="2"></g>
+</svg>

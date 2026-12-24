@@ -1,0 +1,105 @@
+// One local record of the learner. Every percentage, lock, badge and streak in the app is derived from it.
+import { MODULES } from "./content/index.js";
+
+const KEY = "vgraphiq:v1";
+const blank = () => ({ user: null, done: {}, best: {}, quiz: {}, notes: {}, files: {}, days: [], prefs: {} });
+const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+
+/** Accept only the shape we wrote; anything else in storage falls back to a blank record. */
+export function clean(raw) {
+  const out = blank();
+  if (!isObj(raw)) return out;
+  if (isObj(raw.user) && typeof raw.user.name === "string") out.user = raw.user;
+  for (const k of ["done", "best", "quiz", "notes", "files", "prefs"]) if (isObj(raw[k])) out[k] = raw[k];
+  if (Array.isArray(raw.days)) out.days = raw.days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d));
+  return out;
+}
+
+let state;
+try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch { state = blank(); }
+const subs = new Set();
+
+export const get = () => state;
+export function set(change) {
+  change(state);
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage blocked: the session still works, it just won't persist */ }
+  subs.forEach((f) => f(state));
+}
+export const subscribe = (f) => (subs.add(f), () => subs.delete(f));
+export function wipe() { state = blank(); set(() => {}); }
+
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** key is "module/lesson/step" or "module/about/doc". Returns true the first time. */
+export function complete(key) {
+  const first = !state.done[key];
+  set((st) => {
+    st.done[key] ||= Date.now();
+    const today = dayKey();
+    if (!st.days.includes(today)) st.days.push(today);
+  });
+  return first;
+}
+export const isDone = (key) => !!state.done[key];
+
+/** Keep the best score only. game: "bezier/3", "color-match", "harmony" */
+export function score(game, points) {
+  const improved = points > (state.best[game] || 0);
+  if (improved) set((st) => { st.best[game] = points; });
+  return improved;
+}
+export const bezierPoints = () => Object.entries(state.best).reduce((n, [k, v]) => n + (k.startsWith("bezier/") ? v : 0), 0);
+
+export function lessonProgress(m, l) {
+  const steps = l.steps || [];
+  return steps.length ? steps.filter((x) => isDone(`${m.id}/${l.id}/${x.id}`)).length / steps.length : 0;
+}
+export function moduleProgress(m) {
+  const open = (m.lessons || []).filter((l) => l.steps?.length);
+  return open.length ? open.reduce((n, l) => n + lessonProgress(m, l), 0) / open.length : 0;
+}
+/** "soon" = no curriculum yet, "locked" = finish the previous lesson first */
+export function lessonState(m, l) {
+  if (!l.steps?.length) return "soon";
+  const i = m.lessons.indexOf(l);
+  if (i > 0 && lessonProgress(m, m.lessons[i - 1]) < 1) return "locked";
+  return lessonProgress(m, l) === 1 ? "done" : "open";
+}
+/** The next unfinished step anywhere, for "Continue" buttons. */
+export function nextUp() {
+  for (const m of MODULES) for (const l of m.lessons || []) {
+    if (lessonState(m, l) !== "open") continue;
+    const step = l.steps.find((x) => !isDone(`${m.id}/${l.id}/${x.id}`));
+    return { module: m, lesson: l, step, href: `#/m/${m.id}/${l.id}/${step.id}` };
+  }
+  return null;
+}
+
+const STEP_XP = { read: 40, drill: 60, transfer: 50, check: 40, reflect: 20 };
+export const xp = () => Object.keys(state.done).reduce((n, k) => n + (k.includes("/about/") ? 10 : STEP_XP[k.split("/")[2]] || 0), 0) + Math.round(bezierPoints() / 10);
+
+/** Days Monday..Sunday of this week, plus the current run of consecutive days. */
+export function streak(now = new Date()) {
+  const has = (d) => state.days.includes(dayKey(d));
+  const back = (n) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - n);
+  const monday = (now.getDay() + 6) % 7;
+  const week = Array.from({ length: 7 }, (_, i) => ({ done: has(back(monday - i)), today: i === monday, future: i > monday }));
+  let run = 0;
+  for (let n = has(now) ? 0 : 1; has(back(n)); n++) run++;
+  return { week, run };
+}
+
+export function badges() {
+  const lv = (n) => (state.best["bezier/" + n] || 0) > 0;
+  const all = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i).every(lv);
+  return [
+    { id: "first", icon: "pen", name: "First path", how: "Finish Bézier level 1", got: lv(1) },
+    { id: "straight", icon: "target", name: "Straight shooter", how: "Finish Bézier levels 1 to 5", got: all(1, 5) },
+    { id: "curves", icon: "undo", name: "Curve control", how: "Finish Bézier levels 6 to 8", got: all(6, 8) },
+    { id: "tracer", icon: "letter", name: "Tracer", how: "Finish Bézier levels 9 and 10", got: all(9, 10) },
+    { id: "economy", icon: "star", name: "Node economy", how: "Score 95 or more on any Bézier level", got: Object.entries(state.best).some(([k, v]) => k.startsWith("bezier/") && v >= 95) },
+    { id: "eye", icon: "eye", name: "Sharp eye", how: "Score 800 or more in Color Match", got: (state.best["color-match"] || 0) >= 800 },
+    { id: "harmony", icon: "wheel", name: "In harmony", how: "Finish all Harmony Schemes stages", got: (state.best.harmony || 0) > 0 },
+    { id: "check", icon: "check", name: "Clean check", how: "Answer a whole self check right first time", got: Object.values(state.quiz).some((q) => q.total && q.right === q.total) },
+  ];
+}

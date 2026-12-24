@@ -1,0 +1,48 @@
+@font-face { font-family: Inter; src: url(../assets/fonts/inter-var.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Inter; src: url(../assets/fonts/inter-var-italic.woff2) format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
+
+:root {
+  /* measured from the prototype */
+  --cream: #fff3d1;
+  --gold: #ffd98c;
+  --amber: #ffbc54;
+  --orange: #f38d1e;
+  --coral: #e5605a;
+  --pink: #f9b4b0;
+  --purple: #8b4583;
+  --purple-deep: #6b2f66;
+  --violet: #8a5cf6;
+  --steel: #c8d1da;
+
+  --ink: #211a1f;
+  --ink-2: #5a4c55;   /* 7.6:1 on white */
+  --line: #eaded6;
+  --surface: #ffffff;
+  --sheet: #faf7f4;
+  --sunken: #f3efec;
+
+  --anchor: #2f6fe4;  /* anchor points, focus, selection */
+  --trace: #d92b3a;   /* the learner's own path */
+  --good: #1f7a45;
+  --good-bg: #e2f6e9;
+  --bad: #b3242f;
+  --bad-bg: #fde8e8;
+
+  --grad: linear-gradient(100deg, var(--cream), var(--gold) 48%, #ee8272);
+  --grad-bar: linear-gradient(90deg, var(--coral), var(--orange) 48%, var(--gold));
+  --grad-data: linear-gradient(90deg, var(--violet), #f0935a);
+
+  --s1: .25rem; --s2: .5rem; --s3: .75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem; --s8: 4.5rem;
+  --r1: 8px; --r2: 14px; --r3: 22px; --pill: 999px;
+
+  --t-sm: .8125rem; --t-md: 1rem; --t-lg: 1.1875rem; --t-xl: 1.5rem; --t-2xl: 2rem; --t-3xl: 2.625rem;
+
+  --shadow-1: 0 1px 2px rgb(94 44 30 / .07), 0 3px 10px rgb(94 44 30 / .06);
+  --shadow-2: 0 2px 4px rgb(94 44 30 / .07), 0 14px 34px rgb(94 44 30 / .13);
+
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+  --fast: 140ms; --base: 220ms; --slow: 420ms;
+
+  --nav-h: 4rem;
+}

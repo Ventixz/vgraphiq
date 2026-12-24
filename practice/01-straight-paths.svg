@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="842" viewBox="0 0 1190 842">
+<title>Practice File 01: Straight Paths</title>
+<rect id="paper" width="1190" height="842" fill="#fff"/>
+<text x="48" y="60" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#211a1f">Practice File 01: Straight Paths</text>
+<text x="48" y="90" font-family="Inter, Arial, sans-serif" font-size="15" fill="#5a4c55">Recreate each element on the your-path layer using only corner points.</text>
+<g id="model" fill="none" stroke="#c8d1da" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<g id="corner" transform="translate(30 130) scale(0.500)"><path d="M240 90L560 90L560 430"/></g>
+<g id="triangle" transform="translate(395 130) scale(0.500)"><path d="M400 70L610 430L190 430L400 70Z"/></g>
+<g id="square" transform="translate(760 130) scale(0.500)"><path d="M240 100L560 100L560 420L240 420L240 100Z"/></g>
+<g id="pentagon" transform="translate(30 470) scale(0.500)"><path d="M400 75L590 213L518 437L282 437L210 213L400 75Z"/></g>
+<g id="star" transform="translate(395 470) scale(0.500)"><path d="M400 55L454 129L545 115L531 206L605 260L531 314L545 405L454 391L400 465L346 391L255 405L269 314L195 260L269 206L255 115L346 129L400 55Z"/></g>
+</g>
+<g id="your-path" fill="none" stroke="#d92b3a" stroke-width="2"></g>
+</svg>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1190" height="842" viewBox="0 0 1190 842">
+<title>Practice File 03: Icons and Letterforms</title>
+<rect id="paper" width="1190" height="842" fill="#fff"/>
+<text x="48" y="60" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="700" fill="#211a1f">Practice File 03: Icons and Letterforms</text>
+<text x="48" y="90" font-family="Inter, Arial, sans-serif" font-size="15" fill="#5a4c55">Reference shapes. Trace one, or bring a basic mark of your own.</text>
+<g id="model" fill="none" stroke="#c8d1da" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<g id="letter-a" transform="translate(2 258) scale(0.800)"><path d="M355 60L445 60L590 460L505 460L480 385L320 385L295 460L210 460L355 60Z"/><path d="M400 160L455 312L345 312L400 160Z"/></g>
+<g id="apple" transform="translate(549 258) scale(0.800)"><path d="M400 173C498 135 570 152 570 262C570 373 478 452 400 422C322 452 230 373 230 262C230 152 302 135 400 173Z"/><path d="M398 139C381 99 436 65 479 69C476 112 432 139 398 139Z"/></g>
+</g>
+<g id="your-path" fill="none" stroke="#d92b3a" stroke-width="2"></g>
+</svg>
