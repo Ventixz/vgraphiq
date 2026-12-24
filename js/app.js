@@ -67,6 +67,7 @@ async function route() {
   next ||= missing();
 
   const swap = () => {
+    if (mine !== token) return;
     view?.cleanup?.();
     view = next; viewLoad = hit?.[1];
     nav.hidden = !!next.bare;

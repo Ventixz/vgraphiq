@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { clean, complete, score, get, lessonState, moduleProgress, xp, nextUp, badges, streak, wipe } from "../js/store.js";
+import { findModule } from "../js/content/index.js";
+
+test("damaged records are dropped entry by entry", () => {
+  const c = clean({ user: { name: "A" }, best: { "bezier/1": "abc", "bezier/2": 90 }, quiz: { "pen/l1": null, "pen/l2": { right: 2, total: 3 } }, notes: { "pen/l3": 5 }, done: { "pen/l1/read": true }, files: { x: {} }, days: ["2026-12-25", "junk", 4] });
+  assert.deepEqual([c.best, c.quiz, c.notes, c.done, c.files, c.days], [{ "bezier/2": 90 }, { "pen/l2": { right: 2, total: 3 } }, {}, {}, {}, ["2026-12-25"]]);
+  for (const bad of [null, 3, "x", [], { days: {} }]) assert.equal(clean(bad).user, null);
+});
+test("a lesson unlocks only when the one before is finished", () => {
+  wipe();
+  const pen = findModule("pen"), [l1, l2] = pen.lessons;
+  assert.equal(lessonState(pen, l2), "locked");
+  for (const s of l1.steps) complete(`pen/l1/${s.id}`);
+  assert.equal(lessonState(pen, l1), "done");
+  assert.equal(lessonState(pen, l2), "open");
+  assert.equal(nextUp().href, "#/m/pen/l2/read");
+  assert.ok(moduleProgress(pen) > 0.3 && moduleProgress(pen) < 0.34);
+  const before = xp();
+  complete("pen/l1/read");
+  assert.equal(xp(), before, "repeating a step earns nothing");
+  assert.equal(streak().run, 1);
+});
+test("best scores never go down, and empty modules stay in preparation", () => {
+  score("harmony", 500); score("harmony", 200);
+  assert.equal(get().best.harmony, 500);
+  const color = findModule("color");
+  assert.equal(lessonState(color, color.lessons[2]), "soon");
+  assert.equal(badges().length, 8);
+});

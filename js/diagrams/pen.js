@@ -81,6 +81,7 @@ function live({ still }, opts) {
       });
     });
     svg.addEventListener("pointerdown", (e) => {
+      if (drag) return;
       const [x, y] = at(e), r = (e.pointerType === "touch" ? 26 : 15) / svg.getScreenCTM().a;
       let best = null, bd = r;
       for (const pt of points) {
@@ -91,11 +92,11 @@ function live({ still }, opts) {
       }
       if (!best) return;
       e.preventDefault(); ride.stop();
-      drag = best; svg.setPointerCapture(e.pointerId); svg.classList.add("grab");
+      drag = { ...best, id: e.pointerId }; svg.setPointerCapture(e.pointerId); svg.classList.add("grab");
       best.pt.dot.focus({ preventScroll: true, focusVisible: false });
     });
-    svg.addEventListener("pointermove", (e) => { if (!drag) return; const [x, y] = at(e); movePoint(drag.pt, x + drag.dx, y + drag.dy, e.altKey); });
-    const drop = () => { drag = null; svg.classList.remove("grab"); };
+    svg.addEventListener("pointermove", (e) => { if (e.pointerId !== drag?.id) return; const [x, y] = at(e); movePoint(drag.pt, x + drag.dx, y + drag.dy, e.altKey); });
+    const drop = (e) => { if (e.pointerId !== drag?.id) return; drag = null; svg.classList.remove("grab"); };
     svg.addEventListener("pointerup", drop); svg.addEventListener("pointercancel", drop);
   }
 
@@ -173,7 +174,7 @@ export const PEN = {
     return f;
   },
   "handle-length": (o) => live(o, { label: "A curve whose handle length can be changed.", hint: "Stretch and shrink the left handle.",
-    readout: ([p]) => { const [a, b] = p.nodes; return `Left handle: ${Math.round((Math.hypot(a.ox - a.x, a.oy - a.y) / Math.hypot(b.x - a.x, b.y - a.y)) * 100)}% of the segment. About 33% is a good start.`; },
+    readout: ([p]) => { const [a, b] = p.nodes, len = Math.hypot(b.x - a.x, b.y - a.y); return len ? `Left handle: ${Math.round((Math.hypot(a.ox - a.x, a.oy - a.y) / len) * 100)}% of the segment. About 33% is a good start.` : "The two anchors sit on top of each other."; },
     paths: [{ nodes: [n(75, 190, 115, 105), n(345, 190, null, null, 305, 105)] }] }),
   "extreme-point": (o) => {
     const a = circle(210, 145, 95), q = 0.7071, k = 95 * 0.5523;

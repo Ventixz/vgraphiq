@@ -153,7 +153,7 @@ function profilePanel() {
   const count = h("p", { id: "st-bio-count", class: "small muted st-count" }, `${bio.value.length} of 160`);
   bio.addEventListener("input", () => { count.textContent = `${bio.value.length} of 160`; actions.sync(); });
 
-  const dirty = () => bio.value !== (get().user.bio || "") || pick !== avatarIndex();
+  const dirty = () => bio.value.trim() !== (get().user.bio || "") || pick !== avatarIndex();
   const actions = formActions(dirty, () => {
     bio.value = get().user.bio || "";
     count.textContent = `${bio.value.length} of 160`;

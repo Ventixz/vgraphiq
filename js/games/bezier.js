@@ -11,7 +11,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const lastOf = (lesson) => LEVELS.findLastIndex((l) => l.lesson === lesson) + 1;
 
 export default function bezier(params) {
-  let level = 0, lv, paths = [], undo = [], redo = [], drag = null, cursor = null, kbd = null, won = false, demo = 0, handleMode = false;
+  let level = 0, lv, paths = [], undo = [], redo = [], drag = null, cursor = null, kbd = null, won = false, demo = 0, mine = "[]", handleMode = false;
   const sticky = { shift: false, alt: false };
 
   // artboard
@@ -48,7 +48,7 @@ export default function bezier(params) {
 
   // ---- state
   const snapshot = () => JSON.stringify(paths);
-  function edit(change) { undo.push(snapshot()); redo = []; change(); settle(); }
+  function edit(change) { stopDemo(); undo.push(snapshot()); redo = []; change(); settle(); }
   function step(from, to) { if (!from.length || won || drag) return; stopDemo(); to.push(snapshot()); paths = JSON.parse(from.pop()); settle(); }
   function stick(k) { sticky[k] = !sticky[k]; (k === "shift" ? bShift : bAlt).setAttribute("aria-pressed", sticky[k]); }
   const openPath = () => (paths.length && !paths.at(-1).closed ? paths.at(-1) : null);
@@ -171,7 +171,7 @@ export default function bezier(params) {
       } else kbd = kbd ? [clamp(kbd[0] + dir[0] * k, 0, W), clamp(kbd[1] + dir[1] * k, 0, H)] : n ? [n.x, n.y] : [W / 2, H / 2];
       cursor = kbd; paint(); paintBand();
     } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
+      e.preventDefault(); stopDemo();
       if (handleMode) { handleMode = false; say("Pen mode."); return; }
       kbd ||= [W / 2, H / 2];
       const t = hit(kbd[0], kbd[1], SNAP);
@@ -251,9 +251,10 @@ export default function bezier(params) {
 
   // ---- "Show me": the pen traces the model once
   async function playDemo() {
-    const mine = (demo = Math.random()), keep = snapshot();
+    const run = (demo = Math.random());
+    mine = snapshot();
     paths = []; bShow.lastChild.textContent = "Stop"; ghostPen.removeAttribute("hidden"); say("Watch the pen. Click the artboard to take over.");
-    const live = () => demo === mine;
+    const live = () => demo === run;
     const go = (a, b, ms, f) => new Promise((done) => {
       if (calm()) { f(b); return setTimeout(done, ms / 2); }
       const t0 = performance.now();
@@ -277,13 +278,14 @@ export default function bezier(params) {
       await wait(250); if (!live()) return;
     }
     await wait(700);
-    if (live()) stopDemo(keep);
+    if (live()) { stopDemo(); say("Your turn."); }
   }
-  function stopDemo(keep) {
+  /** Ends the demo, finished or interrupted, and puts the learner's own drawing back. */
+  function stopDemo() {
     if (!demo) return;
     demo = 0; bShow.lastChild.textContent = "Show me"; ghostPen.setAttribute("hidden", "");
-    paths = keep ? JSON.parse(keep) : []; undo = keep ? undo : []; redo = keep ? redo : [];
-    say(keep ? "Your turn." : ""); paint(); paintBand();
+    paths = JSON.parse(mine);
+    say(""); paint(); paintBand();
   }
 
   // ---- level

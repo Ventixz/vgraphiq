@@ -5,27 +5,27 @@ const KEY = "vgraphiq:v1";
 const blank = () => ({ user: null, done: {}, best: {}, quiz: {}, notes: {}, files: {}, days: [], prefs: {} });
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 
+const num = Number.isFinite, text = (v) => typeof v === "string";
+const VALID = { done: num, best: num, notes: text, prefs: () => true, quiz: (v) => isObj(v) && num(v.right) && num(v.total), files: (v) => isObj(v) && text(v.name) && num(v.size) };
+
 /** Accept only the shape we wrote; anything else in storage falls back to a blank record. */
 export function clean(raw) {
   const out = blank();
   if (!isObj(raw)) return out;
   if (isObj(raw.user) && typeof raw.user.name === "string") out.user = raw.user;
-  for (const k of ["done", "best", "quiz", "notes", "files", "prefs"]) if (isObj(raw[k])) out[k] = raw[k];
+  for (const [k, ok] of Object.entries(VALID)) if (isObj(raw[k])) out[k] = Object.fromEntries(Object.entries(raw[k]).filter(([, v]) => ok(v)));
   if (Array.isArray(raw.days)) out.days = raw.days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d));
   return out;
 }
 
 let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch { state = blank(); }
-const subs = new Set();
 
 export const get = () => state;
 export function set(change) {
   change(state);
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage blocked: the session still works, it just won't persist */ }
-  subs.forEach((f) => f(state));
 }
-export const subscribe = (f) => (subs.add(f), () => subs.delete(f));
 export function wipe() { state = blank(); set(() => {}); }
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

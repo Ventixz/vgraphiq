@@ -43,24 +43,25 @@ export function liveMark() {
   let grab = null;
   const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
   svg.addEventListener("pointerdown", (e) => {
+    if (grab) return;
     const [x, y] = at(e);
     const near = HANDLES.map((i) => [i, Math.hypot(REST[i].x + off[i].x - x, REST[i].y + off[i].y - y)]).sort((a, b) => a[1] - b[1])[0];
     if (near[1] > 48) return;
     const i = near[0];
     springs[i].forEach((sp) => sp.stop());
     svg.setPointerCapture(e.pointerId);
-    grab = { i, dx: off[i].x - x, dy: off[i].y - y, vx: 0, vy: 0, px: x, py: y, t: e.timeStamp };
+    grab = { id: e.pointerId, i, dx: off[i].x - x, dy: off[i].y - y, vx: 0, vy: 0, px: x, py: y, t: e.timeStamp };
     svg.classList.add("grabbing");
   });
   svg.addEventListener("pointermove", (e) => {
-    if (!grab) return;
+    if (e.pointerId !== grab?.id) return;
     const [x, y] = at(e), dt = Math.max(1, e.timeStamp - grab.t) / 1000;
     grab.vx = (x - grab.px) / dt; grab.vy = (y - grab.py) / dt;
     Object.assign(grab, { px: x, py: y, t: e.timeStamp });
     springs[grab.i][0].set(x + grab.dx); springs[grab.i][1].set(y + grab.dy);
   });
-  const drop = () => {
-    if (!grab) return;
+  const drop = (e) => {
+    if (e.pointerId !== grab?.id) return;
     springs[grab.i][0].to(0, grab.vx); springs[grab.i][1].to(0, grab.vy);
     grab = null; svg.classList.remove("grabbing");
   };
