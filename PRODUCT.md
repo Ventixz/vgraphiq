@@ -31,7 +31,7 @@ Each lesson runs learn, drill, transfer, self check. Transfer files are opened i
 ## Capabilities and Constraints
 
 - Static hosting: no real accounts, uploads or shared leaderboard. Those are labeled demos. Progress lives in the browser.
-- Passwords are never requested or stored.
+- The demo password form asks for a made-up password and never stores it. Nothing else asks for one.
 - Letter Shaping, Typography and Color Harmony lesson 3 have no curriculum in the prototype. They are shown as in preparation and must not be invented.
 
 ## Brand Commitments
