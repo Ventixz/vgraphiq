@@ -8,6 +8,14 @@ test("damaged records are dropped entry by entry", () => {
   assert.deepEqual([c.best, c.quiz, c.notes, c.done, c.files, c.days], [{ "bezier/2": 90 }, { "pen/l2": { right: 2, total: 3 } }, {}, {}, {}, ["2026-12-25"]]);
   for (const bad of [null, 3, "x", [], { days: {} }]) assert.equal(clean(bad).user, null);
 });
+test("a bad photo or demo record is dropped, the profile stays", () => {
+  const photo = "data:image/jpeg;base64,AAAA";
+  assert.equal(clean({ user: { name: "A", photo } }).user.photo, photo);
+  for (const bad of ["https://x.test/a.jpg", "data:image/svg+xml;base64,AAAA", 5]) {
+    const u = clean({ user: { name: "A", photo: bad, demo: { out: 3, twoFactorAt: "x" } }, prefs: { lastUser: { name: "B", photo: bad } } });
+    assert.deepEqual([u.user.name, u.user.photo, u.user.demo.out, u.user.demo.twoFactorAt, u.prefs.lastUser], ["A", undefined, [], null, { name: "B" }]);
+  }
+});
 test("a lesson unlocks only when the one before is finished", () => {
   wipe();
   const pen = findModule("pen"), [l1, l2] = pen.lessons;

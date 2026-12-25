@@ -4,7 +4,7 @@ A web app for learning vector graphics by doing. You read a short lesson, play a
 
 It's a static site, so there is nothing to install or build. Progress is saved in the browser you learn with.
 
-**Live:** <https://ventixz.github.io/vgraphiq/> · **Design:** [Figma file](https://www.figma.com/design/n4Kc07HJSlt1NvuhrWkem9)
+**Live:** <https://ventixz.github.io/vgraphiq/> · **First version:** <https://ventixz.github.io/vgraphiqlegacy/> · **Design:** [Figma file](https://www.figma.com/design/n4Kc07HJSlt1NvuhrWkem9)
 
 ![Twelve screens of the site](process/09-final-screens.jpg)
 
@@ -61,9 +61,15 @@ Then open <http://localhost:8080>. The build runs the tests first. The container
 
 To open a module that is still in preparation, give it `docs` and `lessons` in the same format as `js/content/pen.js`.
 
-## What isn't connected
+## What is only a demo
 
-There is no backend. Google sign-in, class leaderboards, notifications and sending files to an instructor are labeled in the app as not connected. The app never asks for a password.
+There is no backend, so anything that needs one is acted out in the browser and labeled as a demo or a sample:
+
+- Change password, two-factor authentication, login activity and the privacy switches
+- Google sign-in, which opens a sample profile
+- The classmates on the leaderboard, notifications, and sending a file to an instructor
+
+Passwords and codes typed into the demo are never stored. The app keeps only the date of the change. Profile photos do work: they are cropped to 256 px and saved in the browser with everything else.
 
 ## License
 

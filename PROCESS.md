@@ -72,6 +72,14 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 **Left alone:** the hover shift in pen diagrams (measured, no box on the page changes size), the dashed drop zone, the even spacing in the account form.
 **Docker:** nginx, non-root, read-only, 30 MB. This PC has no WSL, so the container is built and checked on GitHub's runners: every site file is compared byte for byte and private files must return 404.
 
+## 7. Demo account version
+
+![Profile photo, password and two-factor screens](process/11-demo-account.jpg)
+
+**What:** profile photo upload, and acted-out password, two-factor, login activity, privacy, Google sign-in, leaderboard and file hand-in. The version before this is frozen at `/vgraphiqlegacy/`.
+**Decided:** kept the deck's rows, order and labels from the Privacy & Security screen, in the site's calmer white rows. Manage opens in place, so no dialog is needed.
+**Checked:** a typed password was searched for in localStorage, sessionStorage and the exported JSON, with no match. A 4000 x 2600 image saves as about 6 KB. A full browser storage shows an error and leaves the record intact. `impeccable detect` is clean on all seven changed screens at both sizes.
+
 ## Takeaways
 
 1. Read a slide deck in full before choosing an architecture. 116 screens turned out to be two lessons' worth of repeated patterns, so the site is one lesson player fed by data.
@@ -92,6 +100,9 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 
 15. Scan gated screens with a seeded browser session. A plain URL scan only ever sees the sign-up page.
 16. A Pages deploy can fail right after a good upload because GitHub cannot find the artifact yet. Retry once in the workflow.
+
+17. Two GitHub Pages sites under one account share an origin. Give each its own storage key before publishing the second.
+18. A demo password form still gets real passwords typed into it. Say so on the form, turn off autofill, and store only the date.
 
 ## Rebuild the figures
 

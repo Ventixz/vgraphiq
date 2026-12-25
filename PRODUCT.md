@@ -30,7 +30,7 @@ Each lesson runs learn, drill, transfer, self check. Transfer files are opened i
 
 ## Capabilities and Constraints
 
-- Static hosting: no accounts, no uploads to a teacher, no shared leaderboard. Progress lives in the browser.
+- Static hosting: no real accounts, uploads or shared leaderboard. Those are labeled demos. Progress lives in the browser.
 - Passwords are never requested or stored.
 - Letter Shaping, Typography and Color Harmony lesson 3 have no curriculum in the prototype. They are shown as in preparation and must not be invented.
 
@@ -46,7 +46,7 @@ Lesson text, tables and TESDA criteria from the prototype (Training Regulations 
 
 1. The learner touches the idea: every definition has something to drag.
 2. Progress is earned and derived, never hardcoded.
-3. Say plainly what is saved, where, and what is not connected.
+3. Say plainly what is saved, where, and what is only a demo.
 4. The tool gets out of the way of the drill.
 
 ## Accessibility & Inclusion

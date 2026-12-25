@@ -8,12 +8,23 @@ const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const num = Number.isFinite, text = (v) => typeof v === "string";
 const VALID = { done: num, best: num, notes: text, prefs: () => true, quiz: (v) => isObj(v) && num(v.right) && num(v.total), files: (v) => isObj(v) && text(v.name) && num(v.size) };
 
+const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+/** The name is required; a damaged photo or demo record is dropped and the rest of the profile kept. */
+function cleanUser(u) {
+  if (!isObj(u) || !text(u.name)) return null;
+  const { photo, demo, ...out } = u;
+  if (text(photo) && PHOTO.test(photo)) out.photo = photo;
+  if (isObj(demo)) out.demo = { passwordAt: num(demo.passwordAt) ? demo.passwordAt : null, twoFactorAt: num(demo.twoFactorAt) ? demo.twoFactorAt : null, out: Array.isArray(demo.out) ? demo.out : [], privacy: isObj(demo.privacy) ? demo.privacy : {} };
+  return out;
+}
+
 /** Accept only the shape we wrote; anything else in storage falls back to a blank record. */
 export function clean(raw) {
   const out = blank();
   if (!isObj(raw)) return out;
-  if (isObj(raw.user) && typeof raw.user.name === "string") out.user = raw.user;
+  out.user = cleanUser(raw.user);
   for (const [k, ok] of Object.entries(VALID)) if (isObj(raw[k])) out[k] = Object.fromEntries(Object.entries(raw[k]).filter(([, v]) => ok(v)));
+  if (out.prefs.lastUser) out.prefs.lastUser = cleanUser(out.prefs.lastUser);
   if (Array.isArray(raw.days)) out.days = raw.days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d));
   return out;
 }
@@ -22,9 +33,10 @@ let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch { state = blank(); }
 
 export const get = () => state;
+/** Returns false when the browser refused to save, for example because storage is full. */
 export function set(change) {
   change(state);
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage blocked: the session still works, it just won't persist */ }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; /* the session still works, it just won't persist */ }
 }
 export function wipe() { state = blank(); set(() => {}); }
 

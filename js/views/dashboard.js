@@ -1,4 +1,4 @@
-// Dashboard: every number comes from the store. Nothing here is invented.
+// Dashboard: every number about the learner comes from the store. Only the classmates are made up, and labelled.
 import { h, s, icon, bar } from "../ui.js";
 import { MODULES } from "../content/index.js";
 import { get, nextUp, xp, streak, badges, moduleProgress, isDone, bezierPoints } from "../store.js";
@@ -6,6 +6,7 @@ import { avatar, avatarIndex } from "./auth.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const HEX = "50,4 93,27 93,73 50,96 7,73 7,27";
+const CLASSMATES = [["Mika Santos", 910, 3], ["Jared Cruz", 640, 5], ["Aliyah Reyes", 420, 1], ["Paolo Dizon", 180, 4]]; // name, XP, avatar color
 const pct = (v) => `${Math.round(v * 100)}%`;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const hasLessons = (m) => (m.lessons || []).some((l) => l.steps?.length);
@@ -50,7 +51,7 @@ function noteTitle(key) {
 
 export default function dashboard() {
   const el = h("div", { class: "wrap db" },
-    h("header", { class: "db-head" }, h("h1", null, "Dashboard"), h("p", { class: "muted" }, "Everything here comes from your progress in this browser.")),
+    h("header", { class: "db-head" }, h("h1", null, "Dashboard"), h("p", { class: "muted" }, "Your numbers come from your progress in this browser.")),
     h("div", { class: "db-grid" },
       h("div", { class: "db-main" }, strip(), progress(), proficiencySection(), badgeSection()),
       h("div", { class: "db-side" }, streakSection(), tasks(), leaderboard(), notes())));
@@ -205,13 +206,15 @@ function leaderboard() {
     ["Color match", best["color-match"] ? `${best["color-match"]} of 1000` : "Not played"],
     ["Harmony", best.harmony ? `${best.harmony} of 800` : "Not played"],
   ];
+  const ranked = [...CLASSMATES, [u.name || "Learner", xp(), avatarIndex(), true]].sort((a, b) => b[1] - a[1]);
   return h("section", { class: "db-board db-sec", "aria-labelledby": "db-h-board" },
     h("h2", { id: "db-h-board" }, "Leaderboard"),
-    h("ul", { class: "db-rank", "aria-label": "Rankings" },
-      h("li", { class: "db-rank-row" },
-        avatar(u.name || "Learner", avatarIndex()),
-        h("span", { class: "db-rank-name" }, u.name || "Learner", h("span", { class: "tag" }, "You")),
-        h("span", { class: "num" }, `${xp()} XP`))),
-    h("p", { class: "db-honest small" }, "Class rankings need a shared server, which isn't connected yet. Your own best scores are below."),
+    h("ol", { class: "db-rank", "aria-label": "Rankings" }, ranked.map(([name, points, color, you], i) =>
+      h("li", { class: "db-rank-row" + (you ? " is-you" : "") },
+        h("span", { class: "db-rank-n num", "aria-hidden": "true" }, String(i + 1)),
+        avatar(name, color, "", you ? u.photo : null),
+        h("span", { class: "db-rank-name" }, name, you ? h("span", { class: "tag" }, "You") : null),
+        h("span", { class: "num" }, `${points} XP`)))),
+    h("p", { class: "db-honest small" }, "Your classmates here are samples. Your XP and best scores are real."),
     h("dl", { class: "db-bests" }, rows.map(([k, v]) => [h("dt", null, k), h("dd", { class: "num" }, v)])));
 }

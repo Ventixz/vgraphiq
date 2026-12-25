@@ -323,8 +323,8 @@ export default function lessonView(params) {
           err,
           saved
             ? h("div", { class: "lp-saved stack" },
-                h("p", { tabindex: -1, class: "lp-saved-name" }, h("strong", null, saved.name), ` (${fmtSize(saved.size)})`),
-                h("p", { class: "muted small" }, "Saved as a note on this device. Your instructor receives the file the usual way; VGRAPHIQ can't send files yet."),
+                h("p", { tabindex: -1, class: "lp-saved-name" }, h("strong", null, saved.name), ` (${fmtSize(saved.size)}) `, h("span", { class: "tag" }, "Submitted (demo)")),
+                h("p", { class: "muted small" }, "Your instructor hasn't received this file, because VGRAPHIQ can't send files yet. Hand it in the usual way."),
                 h("div", null, h("button", {
                   class: "btn quiet sm", type: "button",
                   onclick: () => { set((s2) => { delete s2.files[k]; }); paint(true); },

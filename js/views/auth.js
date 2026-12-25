@@ -1,5 +1,5 @@
 // Log in and register: one view, two tabs. Switching tabs repaints in place, so the route never remounts.
-// Also exports the small helpers settings and the dashboard share: avatars, validators and the field builder.
+// Also exports the small helpers settings and the dashboard share: avatars, validators, the field builder and Save/Cancel.
 import { h, s, icon } from "../ui.js";
 import { get, set } from "../store.js";
 import { mark, wordmark } from "../logo.js";
@@ -14,8 +14,8 @@ export const avatarIndex = (prefs = get().prefs) => {
 };
 export const avatarStyle = (i) => ({ "--a": `var(--${PAIRS[i][0]})`, "--b": `var(--${PAIRS[i][1]})` });
 export const initials = (name) => [...String(name || "").trim().split(/\s+/).filter(Boolean).slice(0, 2)].map((w) => [...w][0].toUpperCase()).join("") || "?";
-export const avatar = (name, index = avatarIndex(), cls = "") =>
-  h("span", { class: "au-av " + cls, style: avatarStyle(index), "aria-hidden": "true" }, initials(name));
+export const avatar = (name, index = avatarIndex(), cls = "", photo = get().user?.photo) =>
+  h("span", { class: "au-av " + cls, style: avatarStyle(index), "aria-hidden": "true" }, photo ? h("img", { src: photo, alt: "" }) : initials(name));
 
 export const nameError = (v) => {
   const t = v.trim();
@@ -55,12 +55,19 @@ export function submitChecks(fields) {
   return !first;
 }
 
+/** Save and Cancel for a small form. `dirty` compares against the store, so a saved value becomes the new baseline. */
+export function formActions(dirty, onCancel) {
+  const save = h("button", { class: "btn primary", type: "submit", "aria-disabled": "true" }, "Save changes");
+  const cancel = h("button", { class: "btn quiet", type: "button", onclick: onCancel }, "Cancel");
+  return { save, cancel, sync: () => save.setAttribute("aria-disabled", dirty() ? "false" : "true") };
+}
+
 /** The saved profile on this device: the signed-in user, or the one parked under prefs.lastUser at sign-out. */
 export function savedProfile() {
   const p = get().user || get().prefs.lastUser;
   if (!p || typeof p.name !== "string" || !p.name.trim()) return null;
   const str = (v) => (typeof v === "string" ? v : "");
-  return { name: p.name.trim(), email: str(p.email), bio: str(p.bio), role: str(p.role) || "Student" };
+  return { name: p.name.trim(), email: str(p.email), bio: str(p.bio), role: str(p.role) || "Student", photo: p.photo, demo: p.demo };
 }
 
 /** After a successful sign-in: back to where the gate sent the learner, else home. */
@@ -141,7 +148,7 @@ function loginBody() {
       ? h("button", {
         class: "au-profile", type: "button",
         onclick: () => { set((st) => { st.user = p; }); goNext(); },
-      }, avatar(p.name, avatarIndex()), h("span", null, `Continue as ${p.name}`), icon("right"))
+      }, avatar(p.name, avatarIndex(), "", p.photo), h("span", null, `Continue as ${p.name}`), icon("right"))
       : h("p", { class: "au-none" }, "No profile on this device yet."),
     !p && h("a", { class: "btn primary lg au-submit", href: "#/register" }, "Create a profile"),
     guestButton(),
@@ -159,8 +166,12 @@ function guestButton() {
 
 function googleRow() {
   return h("div", { class: "au-google" },
-    h("button", { class: "au-gbtn", type: "button", disabled: true, "aria-describedby": "au-g-state" }, googleG(), "Continue with Google"),
-    h("p", { id: "au-g-state", class: "au-g-state" }, "Not connected yet"));
+    h("button", {
+      class: "au-gbtn", type: "button", "aria-describedby": "au-g-state",
+      // marked as a guest, so logging out never replaces a real profile parked on this device
+      onclick: () => { set((st) => { st.user = { name: "Alex Rivera", email: "alex.rivera@example.com", bio: "", role: "Student", guest: true }; }); goNext(); },
+    }, googleG(), "Continue with Google"),
+    h("p", { id: "au-g-state", class: "au-g-state" }, "Demo: opens a sample profile, not a Google account"));
 }
 
 const foot = () => h("p", { class: "au-foot" }, "Your progress is saved in this browser. No password needed.");
