@@ -391,4 +391,4 @@ revoke execute on all functions in schema public from public, anon;
 revoke execute on all functions in schema private from public, anon;
 grant execute on function public.sync_progress(jsonb), public.erase_progress(), public.join_class(text), public.leave_class(), public.remove_student(uuid),
   public.class_board(), public.class_roster(uuid), public.hand_in(text, text, text, integer), public.my_sessions(), public.end_session(uuid), public.delete_account() to authenticated;
-grant execute on function private.allowed(), private.teaches(uuid), private.my_class(), private.not_signing() to authenticated;
+grant execute on function private.allowed(), private.teaches(uuid), private.my_class(), private.not_signing(), private.is_lesson(text) to authenticated; -- is_lesson: feedback updates re-check the row
