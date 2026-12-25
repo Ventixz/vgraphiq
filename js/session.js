@@ -1,13 +1,13 @@
 // Who is using the app: an account, a guest, or nobody. Also the steps in between: a code, or a new password.
-import { db, ask, HOME, explain, offline, reason } from "./cloud.js";
-import { get, set, open, close, peek, forget, wipe, slotId, progress, synced, GUEST } from "./store.js";
+import { db, ask, must, HOME, explain, offline, reason } from "./cloud.js";
+import { get, set, open, close, peek, forget, unsent, wipe, slotId, progress, GUEST } from "./store.js";
 import { sync, start, flush, refresh } from "./sync.js";
-import { diff, merge, isEmpty } from "./sync-core.js";
+import { merge, isEmpty } from "./sync-core.js";
 
 const RESET = "vgraphiqlive:reset", NEXT = "vgraphiqlive:next", SEEN = "vgraphiqlive:seen", LAST = "vgraphiqlive:last";
 let step = null; // null, or "code" while a two-factor code is still needed
 export const needsCode = () => step === "code";
-export const needsPassword = () => !needsCode() && sessionStorage.getItem(RESET) === "1" && !!get().user?.id;
+export const needsPassword = () => !needsCode() && !!get().user?.id && sessionStorage.getItem(RESET) === get().user.id;
 export const isGuest = () => !!get().user?.guest;
 export const knownBrowser = () => !!localStorage.getItem(SEEN);
 
@@ -27,13 +27,21 @@ export function goNext() {
 }
 const show = (hash) => { if (location.hash === hash) dispatchEvent(new Event("hashchange")); else location.replace(hash); };
 
+/** Remove the last account's cached copy from this browser. Work the server never got is kept, unless they logged out themselves. */
+function clearLast(always) {
+  const last = localStorage.getItem(LAST);
+  localStorage.removeItem(LAST);
+  if (last && (always || !unsent(last))) forget(last);
+}
+const storedUser = () => { try { return JSON.parse(localStorage.getItem("vgraphiqlive:auth")).user.id; } catch { return null; } };
+
 /** After any sign-in: ask for the code if one is due, otherwise open the account. */
 async function enter() {
   const { session } = await ask(db.auth.getSession());
   if (!session) return false;
   const factor = (await ask(db.auth.getUser())).user.factors?.some((f) => f.status === "verified");
   const aal = (await ask(db.auth.mfa.getAuthenticatorAssuranceLevel())).currentLevel;
-  if (factor && aal !== "aal2") { step = "code"; return true; }
+  if (factor && aal !== "aal2") { step = "code"; clearLast(); return true; }
   step = null;
   localStorage.setItem(SEEN, "1");
   localStorage.setItem(LAST, session.user.id);
@@ -49,7 +57,7 @@ async function fromLink() {
   history.replaceState(null, "", location.pathname + (location.hash.startsWith("#/") ? location.hash : "#/"));
   if (code) {
     const { data, error } = await db.auth.exchangeCodeForSession(code);
-    if (!error) { if (data.redirectType === "recovery") sessionStorage.setItem(RESET, "1"); return; }
+    if (!error) { if (data.redirectType === "recovery") sessionStorage.setItem(RESET, data.user.id); return; }
     notice = offline(error) ? explain(error) : "Log in to continue. If you were resetting your password, open the link in the browser you asked from.";
   } else if (message) notice = "Link accepted. If you are changing your email, open the link in your other inbox too.";
   else notice = "That link has expired or was already used. Log in, or ask for a new one.";
@@ -69,21 +77,24 @@ export async function boot() {
     if (await enter()) return;
   } catch (e) {
     const last = localStorage.getItem(LAST);
-    if (offline(e) && last && peek(last).user) return void open(last); // no server: carry on with the saved copy
+    if (offline(e) && last && last === storedUser() && peek(last).user) return void open(last); // no server: carry on with the saved copy
     if (offline(e)) throw e;
     if (reason(e) === "mfa_required") return askCode();
     await db.auth.signOut({ scope: "local" });
     close(false);
     notice = explain(e);
   }
+  clearLast(); // nobody is logged in here any more
   if (peek(GUEST).user) open(GUEST);
 }
 
-/** The session is gone, so its cached copy goes too, unless it holds work the server never got. */
+/** The session is gone, so its cached copy goes too. */
 function ended(message) {
   step = null;
   notice ||= message;
-  close(isEmpty(diff(progress(), synced())));
+  close(false);
+  clearLast();
+  sessionStorage.removeItem(RESET);
   db.auth.signOut({ scope: "local" }).catch(() => {});
   show("#/login");
 }
@@ -122,15 +133,15 @@ export async function logOut(anyway) {
   if (get().user) try { await flush(); } catch (e) { if (!anyway && reason(e) !== "session_ended") return false; }
   step = null;
   sessionStorage.removeItem(RESET);
-  localStorage.removeItem(LAST);
   close(true);
+  clearLast(true);
   await db.auth.signOut({ scope: "local" });
   return true;
 }
 
 /** Work done as a guest on this browser, if any. */
 export const guestWork = () => { const g = progress(peek(GUEST)); return isGuest() || isEmpty(g) ? null : g; };
-export function takeGuestWork() { const g = guestWork(); if (g) set((st) => Object.assign(st, merge(progress(st), g))); forget(GUEST); }
+export function takeGuestWork() { const g = guestWork(); if (g) set((st) => Object.assign(st, merge(g, progress(st)))); forget(GUEST); }
 export const dropGuestWork = () => forget(GUEST);
 
 const BUCKET = "submissions";
@@ -148,37 +159,35 @@ export async function deleteAccount() {
   await ask(db.rpc("delete_account"));
   step = null;
   close(true);
-  localStorage.removeItem(LAST);
+  clearLast(true);
   notice = "Your account and everything in it was deleted.";
   await db.auth.signOut({ scope: "local" }).catch(() => {});
 }
 
-/** Hand in a file for a lesson. The old one goes only after the new one is safe. */
+const current = async (lesson) => (await ask(db.from("submissions").select("id,path").eq("user_id", slotId()).eq("lesson", lesson)))[0];
+/** Hand in a file. It uploads beside the current one, then the database swaps them in one step. */
 export async function handIn(lesson, file) {
-  const id = slotId(), old = get().files[lesson], path = `${id}/${crypto.randomUUID()}.${file.name.split(".").pop().toLowerCase()}`;
-  const row = { lesson, path, filename: file.name.slice(-200), size: file.size };
-  await ask(db.storage.from(BUCKET).upload(path, file, { contentType: "application/octet-stream" }));
-  try {
-    if (old) await ask(db.from("submissions").delete().eq("id", old.id));
-    await ask(db.from("submissions").insert(row));
-  } catch (e) {
-    if (old) await db.from("submissions").insert({ lesson, path: old.path, filename: old.name, size: old.size });
-    await db.storage.from(BUCKET).remove([path]);
-    throw e;
-  }
-  if (old) await db.storage.from(BUCKET).remove([old.path]);
+  const files = db.storage.from(BUCKET), was = await current(lesson);
+  const path = `${slotId()}/${lesson.replace("/", "-")}-${was?.path.endsWith("-0") ? 1 : 0}`;
+  await files.remove([path]); // left over if an earlier try stopped halfway
+  await ask(files.upload(path, file, { contentType: "application/octet-stream" }));
+  const p_filename = file.name.replace(/[\p{C}/\\]/gu, "").slice(-200);
+  try { await ask(db.rpc("hand_in", { p_lesson: lesson, p_path: path, p_filename, p_size: file.size })); }
+  catch (e) { if ((await current(lesson))?.path !== path) { await files.remove([path]); throw e; } } // the answer may be lost after the swap worked
+  if (was) await files.remove([was.path]);
   await refresh();
 }
 export async function takeBack(lesson) {
-  const old = get().files[lesson];
-  await ask(db.from("submissions").delete().eq("id", old.id));
-  await db.storage.from(BUCKET).remove([old.path]);
+  const { id, path } = get().files[lesson];
+  await must(db.from("submissions").delete().eq("id", id));
+  await db.storage.from(BUCKET).remove([path]);
   await refresh();
 }
-/** A link that works for one minute and always downloads, so a file can never run as a page. */
+/** Always saved as a file, never opened: a hand-in can hold anything. */
 export async function download(path, name) {
-  const { signedUrl } = await ask(db.storage.from(BUCKET).createSignedUrl(path, 60, { download: name }));
-  const a = document.createElement("a");
-  a.href = signedUrl; a.rel = "noopener"; a.hidden = true;
+  const blob = await ask(db.storage.from(BUCKET).download(path));
+  const url = URL.createObjectURL(new Blob([blob], { type: "application/octet-stream" })), a = document.createElement("a");
+  a.href = url; a.download = name; a.hidden = true;
   document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }

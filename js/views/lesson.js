@@ -21,7 +21,7 @@ const resolve = (p) => {
 /** Rewrite the address bar without a hashchange, so the router does not redraw. */
 const sync = (path) => { if (location.hash !== "#" + path) history.replaceState(null, "", "#" + path); };
 const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
-const MAX_FILE = 20 * 1048576; // the bucket has the same limit
+const MAX_FILE = 10 * 1048576; // the bucket has the same limit
 const acceptedExts = (accept) => (accept || "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.startsWith("."));
 
 export default function lessonView(params) {
@@ -301,7 +301,7 @@ export default function lessonView(params) {
         err.textContent = `That file type isn't accepted here. Use ${exts.join(", ")}.`;
         return;
       }
-      if (!f.size || f.size > MAX_FILE) { err.textContent = f.size ? "That file is over 20 MB. Export a smaller one." : "That file is empty."; return; }
+      if (!f.size || f.size > MAX_FILE) { err.textContent = f.size ? "That file is over 10 MB. Export a smaller one." : "That file is empty."; return; }
       err.textContent = "";
       if (isGuest()) set((s2) => { s2.files[k] = { name: f.name, size: f.size, at: Date.now() }; });
       else {
@@ -464,7 +464,7 @@ export default function lessonView(params) {
     const k = lk(m, l);
     const saved = get().notes[k] || "";
     const status = h("p", { class: "small muted", "aria-live": "polite" }, saved ? "Saved" : "");
-    const ta = h("textarea", { class: "input", id: "lp-notes", rows: 6, "aria-labelledby": "lp-q", value: saved });
+    const ta = h("textarea", { class: "input", id: "lp-notes", rows: 6, maxlength: 5000, "aria-labelledby": "lp-q", value: saved });
     let timer = 0;
     const write = () => set((s2) => { s2.notes[k] = ta.value; });
     const gate = () => finishBtn.setAttribute("aria-disabled", String(ta.value.trim().length < 10));

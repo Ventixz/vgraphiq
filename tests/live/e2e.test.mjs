@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
-import { person, totp } from "./kit.mjs";
+import { person, signIn, totp } from "./kit.mjs";
 
 const APP = "http://127.0.0.1:4173/vgraphiq/", MAIL = "http://127.0.0.1:54324", SHOTS = "shots";
 mkdirSync(SHOTS, { recursive: true });
@@ -166,6 +166,10 @@ test("change the password, and see other devices go", async () => {
   assert.equal((await stored(p)).includes(next), false);
   await readDoc(q, "glance"); await q.at(/#\/login/); await q.getByText("You were signed out").waitFor();
   await login(q, a); await q.getByText("don't match an account").waitFor(); await login(q, a, next); await inside(q);
+  // signed out from elsewhere while the site was closed: the next visit clears what was kept
+  await q.goto("about:blank"); ok(await (await signIn(a.email, next)).auth.signOut({ scope: "others" }));
+  await q.goto(APP); await q.at(/#\/login/); await q.getByText("You were signed out").waitFor();
+  assert.equal((await stored(q)).includes(a.me), false, "a signed out computer keeps nothing");
 });
 
 test("forgotten password, and a new email address", async () => {
@@ -178,6 +182,17 @@ test("forgotten password, and a new email address", async () => {
   await p.goto(await mailLink(email)); await p.waitForTimeout(800); await p.goto(await mailLink(a.email, 1)); await inside(p);
   await p.go("settings/account"); await p.reload(); await inside(p); await p.waitForTimeout(500);
   assert.equal(await p.getByLabel("Email address").inputValue(), email);
+});
+
+test("two tabs keep each other's work, and a dead session never says saved", async () => {
+  const p = await device(); await p.go("register"); await p.btn("Continue as guest").click(); await inside(p);
+  const q = await p.context().newPage(); await q.goto(APP + "#/m/pen/about/tesda"); await q.waitForTimeout(700);
+  await readDoc(p, "glance"); await q.locator("main .btn.primary").first().click(); await q.waitForTimeout(300);
+  await p.go("dashboard"); await p.reload(); await inside(p); assert.equal(await p.locator(".db-xp-num").innerText(), "20");
+  const a = await person("Dead"), d = await device(); await login(d, a); await inside(d); await d.go("settings/privacy");
+  ok(await a.auth.signOut({ scope: "others" }));
+  await d.getByLabel("Profile visibility").click(); await d.btn("Save changes").click(); await d.at(/#\/login/);
+  assert.equal(ok(await a.from("profiles").select("show_profile").single()).show_profile, true); assert.equal(await d.getByText("Changes saved").count(), 0);
 });
 
 test("offline work waits, then arrives", async () => {

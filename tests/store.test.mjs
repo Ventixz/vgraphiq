@@ -8,6 +8,7 @@ test("damaged records are dropped entry by entry", () => {
   assert.deepEqual([c.best, c.quiz, c.notes, c.done, c.files, c.days], [{ "bezier/2": 90 }, { "pen/l2": { right: 2, total: 3 } }, {}, {}, {}, ["2026-12-25"]]);
   for (const bad of [null, 3, "x", [], { days: {} }]) assert.equal(clean(bad).user, null);
 });
+test("erasing empties the record", () => { complete("pen/about/glance"); assert.ok(get().done["pen/about/glance"]); wipe(); assert.deepEqual(get().done, {}); });
 test("a lesson unlocks only when the one before is finished", () => {
   wipe();
   const pen = findModule("pen"), [l1, l2] = pen.lessons;

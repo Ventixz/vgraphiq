@@ -55,13 +55,15 @@ The Free plan is enough to try it: 50,000 monthly users, 500 MB of database, 1 G
 - A learner is in one class at a time. When they leave, the owner loses access to their files at once.
 - Every policy and function calls `private.allowed()`: the session must still exist, and an account with two-factor on must have entered a code. Signing out a device therefore cuts it off immediately.
 - Progress can only be written through `sync_progress()`, which keeps the better value.
-- Files are private. Links last one minute and always download.
+- Files are private. The database checks every download, and no lasting links are issued. Removing a learner also changes the class code.
 
 ## Known limits
 
 - Scores are worked out in the browser. The database checks that they are in range, not that they were earned, so treat rankings as friendly and grade from the files.
 - There are no backup codes for two-factor. The app tells people to write down the setup key. To let someone back in, delete their factor under Authentication, Users.
 - Login tokens are kept in the browser's local storage, as Supabase does by default. The content security policy blocks outside scripts.
+- Each lesson keeps one file of 10 MB at most, for up to five lessons per module. One person can use 400 MB if they try hard, so watch storage on the Free plan.
+- A device that is signed out from elsewhere clears its saved copy the next time the site is open there. Work it never managed to send is kept for that account.
 - Notifications appear while the app is open. Nothing is emailed.
 - New lesson steps need no database change as long as they keep the names `read`, `drill`, `transfer`, `check` and `reflect`. A new kind of step or game has to be added to `private.is_step` or `private.is_score`.
 - Before real students use it, publish a privacy notice and decide who answers data requests. Some learners may be minors.

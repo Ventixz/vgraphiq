@@ -46,9 +46,9 @@ create index on public.profiles (class_id);
 
 -- Keys name a place in the course, so the number of rows one person can store is bounded.
 create function private.is_lesson(k text) returns boolean language sql immutable set search_path = ''
-  return k ~ '^(pen|color|letter|type)/l[1-9]$';
+  return k ~ '^(pen|color|letter|type)/l[1-5]$';
 create function private.is_step(k text) returns boolean language sql immutable set search_path = ''
-  return k ~ '^(pen|color|letter|type)/(l[1-9]/(read|drill|transfer|check|reflect)|about/(glance|works|tesda|outcomes))$' or k ~ '^pen/play/([1-9]|10)$';
+  return k ~ '^(pen|color|letter|type)/(l[1-5]/(read|drill|transfer|check|reflect)|about/(glance|works|tesda|outcomes))$' or k ~ '^pen/play/([1-9]|10)$';
 create function private.is_score(g text, n integer) returns boolean language sql immutable set search_path = ''
   return case when g ~ '^bezier/([1-9]|10)$' then n between 0 and 100 when g = 'color-match' then n between 0 and 1000 when g = 'harmony' then n between 0 and 800 else false end;
 
@@ -84,20 +84,23 @@ create table public.practice_days (
   primary key (user_id, day)
 );
 
--- One file per lesson. The file itself is in the private "submissions" bucket at `path`.
+-- One file per lesson, in the private "submissions" bucket at `path`. Written only by hand_in().
+-- Each lesson has two possible object names, so a new upload never touches the file in use and storage per person is bounded.
 create table public.submissions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references public.profiles on delete cascade,
   lesson text not null check (private.is_lesson(lesson)),
   path text not null unique,
-  filename text not null check (char_length(filename) between 1 and 200),
-  size integer not null check (size between 1 and 20971520),
+  -- this becomes the name on the instructor's computer, so it has to end like a design file and hide nothing
+  filename text not null check (char_length(filename) between 1 and 200 and filename !~ '[[:cntrl:]/\\\u200e\u200f\u202a-\u202e\u2066-\u2069]'
+    and lower(filename) ~ '\.(ai|svg|afdesign|afphoto|cdr|pdf|png|psd|kra|xcf)$'),
+  size integer not null check (size between 1 and 10485760),
   created_at timestamptz not null default now(),
   feedback text check (char_length(feedback) <= 1000),
   reviewed_at timestamptz,
   unique (user_id, lesson),
   -- without this, a row could point at somebody else's file and hand it to the class owner
-  check (path ~ ('^' || user_id::text || '/[0-9a-f-]{36}\.(ai|svg|afdesign|afphoto|cdr|pdf|png|psd|kra|xcf)$'))
+  check (path in (user_id::text || '/' || replace(lesson, '/', '-') || '-0', user_id::text || '/' || replace(lesson, '/', '-') || '-1'))
 );
 
 -- ---------- checks used by the policies ----------
@@ -124,9 +127,6 @@ $$;
 create function private.my_class() returns uuid language sql stable security definer set search_path = '' as $$
   select class_id from public.profiles where id = auth.uid()
 $$;
-create function private.class_count() returns bigint language sql stable security definer set search_path = '' as $$
-  select count(*) from public.classes where owner_id = auth.uid()
-$$;
 create function private.file_count() returns bigint language sql stable security definer set search_path = '' as $$
   select count(*) from storage.objects where bucket_id = 'submissions' and name like auth.uid()::text || '/%'
 $$;
@@ -152,7 +152,7 @@ grant update (name, role, bio, avatar, photo, notify, show_profile, show_activit
 create policy "classes I teach or joined" on public.classes for select to authenticated
   using ((owner_id = (select auth.uid()) or id = (select private.my_class())) and (select private.allowed()));
 create policy "create a class" on public.classes for insert to authenticated
-  with check (owner_id = (select auth.uid()) and (select private.class_count()) < 20 and (select private.allowed()));
+  with check (owner_id = (select auth.uid()) and (select private.allowed()));
 create policy "rename my class" on public.classes for update to authenticated
   using (owner_id = (select auth.uid()) and (select private.allowed())) with check (owner_id = (select auth.uid()));
 create policy "delete my class" on public.classes for delete to authenticated using (owner_id = (select auth.uid()) and (select private.allowed()));
@@ -166,11 +166,10 @@ create policy "own days" on public.practice_days for select to authenticated usi
 
 create policy "my files, or files from my class" on public.submissions for select to authenticated
   using ((user_id = (select auth.uid()) or private.teaches(user_id)) and (select private.allowed()));
-create policy "hand in my file" on public.submissions for insert to authenticated with check (user_id = (select auth.uid()) and (select private.allowed()));
 create policy "take back my file" on public.submissions for delete to authenticated using (user_id = (select auth.uid()) and (select private.allowed()));
 create policy "class owner gives feedback" on public.submissions for update to authenticated
   using (private.teaches(user_id) and (select private.allowed())) with check (private.teaches(user_id));
-grant insert (lesson, path, filename, size), update (feedback), delete on public.submissions to authenticated;
+grant update (feedback), delete on public.submissions to authenticated;
 
 -- ---------- triggers ----------
 
@@ -182,6 +181,17 @@ $$;
 create function private.set_code() returns trigger language plpgsql security definer set search_path = '' as $$
 begin new.code := private.new_code(); return new; end $$;
 create trigger set_code before insert on public.classes for each row execute function private.set_code();
+
+/** Counts after the whole insert, behind a lock, so neither a bulk insert nor parallel requests get past it. */
+create function private.limit_classes() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(o.owner_id::text, 0)) from (select distinct owner_id from added) o;
+  if exists (select 1 from public.classes c where c.owner_id in (select owner_id from added) group by c.owner_id having count(*) > 20) then
+    raise exception 'too_many_classes' using errcode = '54000';
+  end if;
+  return null;
+end $$;
+create trigger limit_classes after insert on public.classes referencing new table as added for each statement execute function private.limit_classes();
 
 create function private.stamp_review() returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -286,10 +296,13 @@ declare me uuid := private.caller();
 begin update public.profiles set class_id = null where id = me; end $$;
 
 create function public.remove_student(p_student uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare cid uuid;
 begin
   perform private.caller();
   if not private.teaches(p_student) then raise exception 'not_your_student' using errcode = '42501'; end if;
+  select class_id into cid from public.profiles where id = p_student;
   update public.profiles set class_id = null where id = p_student;
+  update public.classes set code = private.new_code() where id = cid; -- they know the old code
 end $$;
 
 /** What classmates may see. Privacy switches are applied here; no ids leave this function. */
@@ -320,6 +333,18 @@ begin
     from public.profiles p join auth.users u on u.id = p.id where p.class_id = p_class order by p.name limit 500;
 end $$;
 
+-- ---------- hand-ins ----------
+
+/** Swap in a file that is already uploaded, all or nothing. Returns the path it replaced, for the app to remove. */
+create function public.hand_in(p_lesson text, p_path text, p_filename text, p_size integer) returns text language plpgsql security definer set search_path = '' as $$
+declare me uuid := private.caller(); old text;
+begin
+  if not exists (select 1 from storage.objects where bucket_id = 'submissions' and name = p_path) then raise exception 'file_missing' using errcode = 'P0002'; end if;
+  delete from public.submissions where user_id = me and lesson = p_lesson returning path into old;
+  insert into public.submissions (user_id, lesson, path, filename, size) values (me, p_lesson, p_path, p_filename, p_size);
+  return nullif(old, p_path);
+end $$;
+
 -- ---------- account ----------
 
 create function public.my_sessions() returns table (id uuid, user_agent text, created_at timestamptz, last_seen timestamptz, current boolean)
@@ -344,13 +369,18 @@ end $$;
 
 -- ---------- files ----------
 
-insert into storage.buckets (id, name, public, file_size_limit) values ('submissions', 'submissions', false, 20971520);
+insert into storage.buckets (id, name, public, file_size_limit) values ('submissions', 'submissions', false, 10485760);
+
+-- Signed links and signed upload tokens keep working after a session ends or a learner leaves, so none are issued.
+create function private.not_signing() returns boolean language sql stable set search_path = '' as $$
+  select coalesce(storage.operation(), '') not like '%sign%'
+$$;
 
 create policy "upload my own files" on storage.objects for insert to authenticated with check (
-  bucket_id = 'submissions' and (select private.allowed()) and (select private.file_count()) < 40
-  and name ~ ('^' || (select auth.uid())::text || '/[0-9a-f-]{36}\.(ai|svg|afdesign|afphoto|cdr|pdf|png|psd|kra|xcf)$'));
+  bucket_id = 'submissions' and (select private.allowed()) and (select private.not_signing())
+  and name ~ ('^' || (select auth.uid())::text || '/(pen|color|letter|type)-l[1-5]-[01]$'));
 create policy "read my files, or files handed in to my class" on storage.objects for select to authenticated using (
-  bucket_id = 'submissions' and (select private.allowed()) and (name like (select auth.uid())::text || '/%'
+  bucket_id = 'submissions' and (select private.allowed()) and (select private.not_signing()) and (name like (select auth.uid())::text || '/%'
     or exists (select 1 from public.submissions s where s.path = objects.name and private.teaches(s.user_id))));
 create policy "delete my own files" on storage.objects for delete to authenticated using (
   bucket_id = 'submissions' and (select private.allowed()) and name like (select auth.uid())::text || '/%');
@@ -360,5 +390,5 @@ create policy "delete my own files" on storage.objects for delete to authenticat
 revoke execute on all functions in schema public from public, anon;
 revoke execute on all functions in schema private from public, anon;
 grant execute on function public.sync_progress(jsonb), public.erase_progress(), public.join_class(text), public.leave_class(), public.remove_student(uuid),
-  public.class_board(), public.class_roster(uuid), public.my_sessions(), public.end_session(uuid), public.delete_account() to authenticated;
-grant execute on function private.allowed(), private.teaches(uuid), private.my_class(), private.class_count(), private.file_count(), private.is_lesson(text) to authenticated;
+  public.class_board(), public.class_roster(uuid), public.hand_in(text, text, text, integer), public.my_sessions(), public.end_session(uuid), public.delete_account() to authenticated;
+grant execute on function private.allowed(), private.teaches(uuid), private.my_class(), private.not_signing() to authenticated;

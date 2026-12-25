@@ -1,5 +1,5 @@
 // Keeps the open account's record and the database in step. Guests are never sent anywhere.
-import { db, ask, reason } from "./cloud.js";
+import { db, ask, must, reason } from "./cloud.js";
 import { get, set, adopt, open, slotId, progress, synced, onChange, GUEST } from "./store.js";
 import { diff, merge, isEmpty } from "./sync-core.js";
 
@@ -79,7 +79,7 @@ export async function saveUser(patch) {
       if (k === "privacy") for (const [p, on] of Object.entries(v)) row[`show_${p}`] = on;
       else row[COLUMN[k]] = k === "seenAt" ? new Date(v).toISOString() : v ?? null;
     }
-    await ask(db.from("profiles").update(row).eq("id", id));
+    try { await must(db.from("profiles").update(row).eq("id", id)); } catch (e) { if (reason(e) === "session_ended") later(0); throw e; }
     if (slotId() !== id) return;
   }
   set((st) => { st.user = { ...get().user, ...patch }; });

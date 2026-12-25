@@ -29,9 +29,10 @@ const SAY = {
   session_ended: SIGNED_OUT, session_not_found: SIGNED_OUT, session_expired: SIGNED_OUT, refresh_token_not_found: SIGNED_OUT, refresh_token_already_used: SIGNED_OUT, user_not_found: SIGNED_OUT,
   mfa_required: "Enter your authenticator code to continue.",
   class_not_found: "No class has that code. Check it with your instructor.",
+  too_many_classes: "You already have 20 classes. Delete one you no longer use.",
   own_class: "That's your own class, so you can't join it as a learner.",
 };
-export const reason = (e) => (SAY[e?.message] ? e.message : e?.code);
+export const reason = (e) => e?.name === "AuthSessionMissingError" ? "session_ended" : (SAY[e?.message] ? e.message : e?.code);
 export const offline = (e) => e?.name === "AuthRetryableFetchError" || /fetch|network|load failed/i.test(e?.message || "");
 export const explain = (e) => SAY[reason(e)] || (offline(e) ? "The server can't be reached. Check your connection, then try again." : "Something went wrong on our side. Try again in a moment.");
 
@@ -40,6 +41,12 @@ export async function ask(query) {
   const { data, error } = await query;
   if (error) throw error;
   return data;
+}
+
+/** An update or delete that has to hit something. The database answers a signed out device with zero rows and no error. */
+export async function must(query) {
+  const rows = await ask(query.select("id"));
+  if (!rows.length) throw new Error("session_ended");
 }
 
 const find = (list, ua) => list.find(([re]) => re.test(ua))?.[1];

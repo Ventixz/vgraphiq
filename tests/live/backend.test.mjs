@@ -8,12 +8,13 @@ const TABLES = ["profiles", "classes", "steps", "scores", "quiz_results", "notes
 const ok = ({ data, error }) => { assert.equal(error, null, error?.message); return data; };
 const refused = ({ data, error }, why) => assert.ok(error || !data || data.length === 0, `${why} was allowed: ${JSON.stringify(data)}`);
 const failsWith = ({ error }, text) => assert.match(error?.message || "no error", text);
-const file = (c, ext = "svg") => `${c.me}/${randomUUID()}.${ext}`;
+const slot = (c, lesson = "pen/l1", n = 0) => `${c.me}/${lesson.replace("/", "-")}-${n}`;
+const swap = (c, lesson, path, name = "Work.svg", size = 6) => c.rpc("hand_in", { p_lesson: lesson, p_path: path, p_filename: name, p_size: size });
 const upload = (c, path, body = "<svg/>") => c.storage.from("submissions").upload(path, new Blob([body]), { contentType: "application/octet-stream" });
 async function handIn(c, lesson = "pen/l1") {
-  const path = file(c);
+  const path = slot(c, lesson);
   ok(await upload(c, path));
-  ok(await c.from("submissions").insert({ lesson, path, filename: "Work.svg", size: 6 }));
+  ok(await swap(c, lesson, path));
   return path;
 }
 
@@ -35,10 +36,9 @@ test("a learner cannot read or change another learner", async () => {
   for (const t of ["steps", "scores", "notes"]) assert.ok((await b.from(t).insert({ user_id: b.me })).error, `direct write to ${t}`);
   refused(await b.from("submissions").delete().eq("user_id", a.me).select(), "deleting someone's hand-in");
   assert.ok((await b.storage.from("submissions").download(path)).error, "downloading someone's file");
-  assert.ok((await b.storage.from("submissions").createSignedUrl(path, 60)).error, "signing someone's file");
   await b.storage.from("submissions").remove([path]);
   ok(await a.storage.from("submissions").download(path));
-  assert.ok((await upload(b, file(a))).error, "uploading into someone's folder");
+  assert.ok((await upload(b, slot(a, "pen/l2"))).error, "uploading into someone's folder");
 });
 
 test("choosing Instructor grants nothing, and protected columns stay protected", async () => {
@@ -75,8 +75,11 @@ test("a class owner sees only their own class, and only while a learner is in it
 
   assert.equal(ok(await teacher.from("submissions").select("*")).length, 1);
   assert.equal(await ok(await teacher.storage.from("submissions").download(path)).text(), "<svg/>");
-  const signed = ok(await teacher.storage.from("submissions").createSignedUrl(path, 60, { download: "Work.svg" }));
-  assert.match((await fetch(signed.signedUrl)).headers.get("content-disposition"), /attachment/);
+  for (const c of [teacher, s1]) {
+    assert.ok((await c.storage.from("submissions").createSignedUrl(path, 1e8)).error, "a link that outlives access");
+    const many = await c.storage.from("submissions").createSignedUrls([path], 1e8);
+    assert.ok(many.error || many.data.every((d) => !d.signedUrl), "links that outlive access");
+  }
   for (const c of [other, s2]) { refused(await c.from("submissions").select("*"), "file list"); assert.ok((await c.storage.from("submissions").download(path)).error); }
 
   ok(await teacher.from("submissions").update({ feedback: " Clean nodes. " }).eq("path", path));
@@ -86,6 +89,8 @@ test("a class owner sees only their own class, and only while a learner is in it
   assert.equal(seen.feedback, "Clean nodes."); assert.ok(seen.reviewed_at);
 
   failsWith(await other.rpc("remove_student", { p_student: s1.me }), /not_your_student/);
+  ok(await teacher.rpc("remove_student", { p_student: s2.me }));
+  failsWith(await s2.rpc("join_class", { p_code: cls.code }), /class_not_found/);
   ok(await s1.rpc("leave_class"));
   refused(await teacher.from("submissions").select("*"), "reading files after the learner left");
   assert.ok((await teacher.storage.from("submissions").download(path)).error);
@@ -111,9 +116,13 @@ test("a hand-in cannot point at another person's file", async () => {
   const cls = ok(await thief.from("classes").insert({ name: "Trap" }).select().single());
   ok(await friend.rpc("join_class", { p_code: cls.code }));
   assert.ok((await friend.from("submissions").insert({ lesson: "pen/l1", path, filename: "x.svg", size: 1 })).error);
-  assert.ok((await friend.from("submissions").insert({ lesson: "pen/l1", path: `${friend.me}/../${path}`, filename: "x.svg", size: 1 })).error);
+  for (const p of [path, `${friend.me}/../${path}`, slot(friend)]) assert.ok((await swap(friend, "pen/l1", p)).error, p);
   assert.ok((await thief.storage.from("submissions").download(path)).error);
-  for (const bad of ["evil.html", "a/b/c.svg", `${randomUUID()}.html`, `${randomUUID()}.svg.exe`]) assert.ok((await upload(friend, `${friend.me}/${bad}`)).error, bad);
+  for (const bad of ["evil.html", "pen-l1-2", "pen-l9-0", "a/pen-l1-0", "pen-l1-0.exe"]) assert.ok((await upload(friend, `${friend.me}/${bad}`)).error, bad);
+  ok(await upload(friend, slot(friend)));
+  for (const name of ["Final.exe", "Final.svg.exe", "a/b.svg", "gnp\u202e.svg", "tab\t.svg", ".."]) assert.ok((await swap(friend, "pen/l1", slot(friend), name)).error, JSON.stringify(name));
+  assert.ok((await swap(friend, "pen/l2", slot(friend))).error, "a file from another lesson");
+  ok(await swap(friend, "pen/l1", slot(friend), "Ñandú final (2).SVG"));
 });
 
 test("merging keeps the better value and skips nonsense", async () => {
@@ -142,7 +151,7 @@ test("with two-factor on, a password alone opens nothing", async () => {
   for (const t of TABLES) refused(await half.from(t).select("*"), `${t} without the code`);
   for (const [fn, args] of [["sync_progress"], ["class_board"], ["my_sessions"], ["delete_account"], ["erase_progress"], ["join_class", { p_code: "x" }]]) failsWith(await half.rpc(fn, args), /mfa_required/);
   refused(await half.storage.from("submissions").list(half.me), "files without the code");
-  assert.ok((await upload(half, file(half))).error);
+  assert.ok((await upload(half, slot(half, "pen/l2"))).error);
   assert.ok((await half.auth.mfa.unenroll({ factorId: f.id })).error, "turning two-factor off without the code");
   assert.ok((await half.auth.updateUser({ password: randomUUID(), current_password: a.password })).error, "changing the password without the code");
   const next = totp(f.totp.secret, Date.now() + 30000);
@@ -187,10 +196,23 @@ test("deleting an account removes everything, after the files", async () => {
   assert.equal(ok(await b.from("profiles").select("class_id").single()).class_id, null);
 });
 
-test("limits: 20 classes and 40 files per person", async () => {
-  const a = await person("Many");
-  for (let i = 0; i < 20; i++) ok(await a.from("classes").insert({ name: `C${i}` }));
-  assert.ok((await a.from("classes").insert({ name: "C21" })).error);
-  await Promise.all(Array.from({ length: 40 }, () => upload(a, file(a)).then(ok)));
-  assert.ok((await upload(a, file(a))).error);
+test("replacing a file swaps it in one step", async () => {
+  const a = await person("Swap"), first = await handIn(a), second = slot(a, "pen/l1", 1);
+  assert.ok((await swap(a, "pen/l1", second)).error, "a file that was never uploaded");
+  assert.equal(ok(await a.from("submissions").select("path").single()).path, first, "the old one is still there after a failed swap");
+  ok(await upload(a, second, "<svg>2</svg>"));
+  assert.equal(ok(await swap(a, "pen/l1", second)), first);
+  assert.equal(ok(await a.from("submissions").select("path").single()).path, second);
+});
+
+test("limits hold against bulk requests and minted tokens", async () => {
+  const a = await person("Many"), rows = (n) => Array.from({ length: n }, (_, i) => ({ name: `C${i}` }));
+  failsWith(await a.from("classes").insert(rows(21)), /too_many_classes/);
+  ok(await a.from("classes").insert(rows(19)));
+  await Promise.all(rows(6).map((r) => a.from("classes").insert(r)));
+  assert.equal(ok(await a.from("classes").select("id")).length, 20);
+  assert.ok((await a.storage.from("submissions").createSignedUploadUrl(slot(a))).error, "an upload token that outlives the session");
+  ok(await upload(a, slot(a)));
+  assert.ok((await a.storage.from("submissions").upload(slot(a), new Blob(["x"]), { upsert: true })).error, "overwriting in place");
+  assert.ok((await upload(a, slot(a, "pen/l2"), "x".repeat(10485761))).error, "a file over 10 MB");
 });

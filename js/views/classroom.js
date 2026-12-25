@@ -2,7 +2,7 @@
 // Owning a class is what makes someone its instructor; the role in their profile is only a label.
 import { h, icon, toast, busy, load } from "../ui.js";
 import { get, xp } from "../store.js";
-import { db, ask, explain } from "../cloud.js";
+import { db, ask, must, explain } from "../cloud.js";
 import { refresh } from "../sync.js";
 import { isGuest, download } from "../session.js";
 import { lessonName } from "../notices.js";
@@ -103,8 +103,8 @@ function detail(el, id) {
           h("tbody", null, roster.map((r) => h("tr", null,
             h("td", null, h("span", { class: "cl-who" }, avatar(r.name, r.avatar, "", r.photo), r.name)), h("td", { class: "num" }, String(r.xp)), h("td", { class: "num" }, String(r.steps)), h("td", null, day(r.last_day && r.last_day + "T00:00")),
             h("td", null, r.email || h("span", { class: "muted" }, "Not shared"), r.bio ? h("span", { class: "muted small cl-bio" }, r.bio) : null),
-            h("td", null, sure("Remove", `Remove ${r.name}?`, "Remove", async () => { await ask(db.rpc("remove_student", { p_student: r.id })); toast(`${r.name} was removed`, "check"); redraw(); }))))))) : h("p", { class: "muted" }, "Nobody has joined yet.")),
-      h("div", null, sure("Delete this class", "Learners keep their work. You lose access to it.", "Delete class", async () => { await ask(db.from("classes").delete().eq("id", id)); toast("Class deleted", "check"); location.hash = "#/class"; })),
+            h("td", null, sure("Remove", `Remove ${r.name}? The class code changes too.`, "Remove", async () => { await ask(db.rpc("remove_student", { p_student: r.id })); toast(`${r.name} was removed. The class has a new code.`, "check"); redraw(); }))))))) : h("p", { class: "muted" }, "Nobody has joined yet.")),
+      h("div", null, sure("Delete this class", "Learners keep their work. You lose access to it.", "Delete class", async () => { await must(db.from("classes").delete().eq("id", id)); toast("Class deleted", "check"); location.hash = "#/class"; })),
     ];
   }, explain);
 }

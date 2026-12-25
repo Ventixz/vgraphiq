@@ -2,7 +2,7 @@
 // It lives in memory and in localStorage, one slot per account, so one person's record never mixes with another's.
 // js/sync.js listens for changes and keeps the database up to date.
 import { MODULES } from "./content/index.js";
-import { empty } from "./sync-core.js";
+import { empty, diff, merge, isEmpty } from "./sync-core.js";
 
 const PREFIX = "vgraphiqlive:";
 export const GUEST = "guest";
@@ -24,11 +24,11 @@ export function clean(raw) {
 
 const read = (name) => { try { return JSON.parse(localStorage.getItem(PREFIX + name)); } catch { return null; } };
 const listeners = new Set();
-let slot = null, state = blank(), base = empty();
+let slot = null, state = blank(), base = empty(), erased = 0;
 /** Returns false when the browser refused to save. An account still syncs; a guest's work lasts until the tab closes. */
 function save() {
   if (!slot) return true;
-  try { localStorage.setItem(PREFIX + slot, JSON.stringify({ ...state, base })); return true; } catch { return false; }
+  try { localStorage.setItem(PREFIX + slot, JSON.stringify({ ...state, base, erased })); return true; } catch { return false; }
 }
 
 export const get = () => state;
@@ -47,7 +47,7 @@ export function set(change) {
 /** Open an account's slot, or the guest's. Returns true when it already held a profile. */
 export function open(name) {
   const raw = read(name);
-  slot = name; state = clean(raw); base = progress(clean(raw?.base));
+  slot = name; state = clean(raw); base = progress(clean(raw?.base)); erased = raw?.erased || 0;
   return !!state.user;
 }
 /** Leave the slot. `forget` also removes it from this browser, which a shared computer needs. */
@@ -58,8 +58,18 @@ export function close(forget) {
 /** Take the server's copy. Does not count as a change. */
 export function adopt(next, remote) { state = { ...state, ...next }; base = remote; save(); }
 export const peek = (name) => clean(read(name));
+/** Work in a slot that the server never got. */
+export const unsent = (name) => { const raw = read(name); return !!raw && !isEmpty(diff(progress(clean(raw)), progress(clean(raw.base)))); };
 export const forget = (name) => localStorage.removeItem(PREFIX + name);
-export function wipe() { state = { ...blank(), user: state.user }; base = empty(); save(); }
+export function wipe() { state = { ...blank(), user: state.user }; base = empty(); erased = Date.now(); save(); }
+
+// Another tab wrote to the same slot: take its work too, or this tab would overwrite it. An erase is taken whole.
+globalThis.addEventListener?.("storage", (e) => {
+  if (!slot || e.key !== PREFIX + slot || !e.newValue) return;
+  const raw = read(slot), theirs = clean(raw);
+  if ((raw?.erased || 0) > erased) { erased = raw.erased; state = theirs; base = progress(clean(raw.base)); }
+  else state = { ...state, ...merge(progress(state), progress(theirs)), files: { ...theirs.files, ...state.files } };
+});
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
