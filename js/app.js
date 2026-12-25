@@ -63,11 +63,11 @@ async function route() {
   let next;
   try { next = hit ? (await hit[1]()).default(params) : missing(); }
   catch (e) { console.error(e); next = broken(); }
-  if (mine !== token) return; // a newer navigation won
+  if (mine !== token) return next?.cleanup?.(); // a newer navigation won
   next ||= missing();
 
   const swap = () => {
-    if (mine !== token) return;
+    if (mine !== token) return next.cleanup?.();
     view?.cleanup?.();
     view = next; viewLoad = hit?.[1];
     nav.hidden = !!next.bare;

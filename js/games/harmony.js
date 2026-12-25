@@ -2,7 +2,7 @@
 import { h, s, icon, toast } from "../ui.js";
 import { get, score, complete } from "../store.js";
 import { SCHEMES, isScheme, isBalanced, readableOn, degrees } from "./color-core.js";
-import { shell } from "./color-match.js";
+import { shell, gate } from "./color-match.js";
 
 const LEAVE = "#/m/color/l2/drill";
 const MAX = 800;
@@ -123,7 +123,7 @@ function wheel({ label, interactive = false, onPick = () => {} }) {
 
 export default function harmony() {
   const sh = shell({ title: "Harmony Schemes", leave: LEAVE, stats: ["Stage", "Round"] });
-  const best0 = get().best.harmony || 0;
+  const taps = gate();
   const game = h("div", { class: "cg-play cg-split" });
   const feedback = h("p", { class: "cg-feedback", role: "status" });
   const nextBtn = h("button", { class: "btn primary", type: "button", hidden: true, onclick: advance }, "Next round");
@@ -141,13 +141,14 @@ export default function harmony() {
   function say(text, cls = "") { feedback.textContent = text; feedback.className = `cg-feedback ${cls}`.trim(); }
   function award(pts) { total += pts; sh.points(total, MAX); }
   function resolve(pts, text, ok) {
+    taps.mark();
     award(pts);
     say(text, ok ? "is-good" : "is-bad");
     nextBtn.hidden = false;
     nextBtn.focus({ preventScroll: true });
   }
   function advance() {
-    if (nextBtn.hidden) return;
+    if (nextBtn.hidden || !taps.open()) return;
     if (idx + 1 < plan.length) { idx++; build(true); } else finish();
   }
 
@@ -162,7 +163,7 @@ export default function harmony() {
       h("span", { class: "cg-key num", "aria-hidden": "true" }, String(n + 1)),
       h("span", null, SCHEMES[key].name)));
     function answer(n) {
-      if (locked || !order[n]) return;
+      if (locked || !order[n] || !taps.open()) return;
       locked = true;
       const key = order[n], right = key === r.scheme;
       buttons.forEach((b, i) => {
@@ -199,7 +200,7 @@ export default function harmony() {
       say(`The wedge at +${off} degrees is off. Remove it and place another.`, "is-bad");
     }
     function pickWedge(i) {
-      if (fixed) return;
+      if (fixed || !taps.open()) return;
       if (i === r.base) return say("That is the base color. Choose the wedges around it.");
       if (chosen.includes(i)) chosen = chosen.filter((x) => x !== i);
       else if (chosen.length >= need) return say("Remove a wedge first, or press R to reset.");
@@ -260,6 +261,7 @@ export default function harmony() {
         return;
       }
       wrongs++;
+      check.setAttribute("aria-disabled", "true"); // until a share changes, so one mistake costs once
       const i = assign.findIndex((v, k) => v !== data.swatches[k].want);
       const sw = data.swatches[i];
       say(`Not yet. ${sw.name} should take ${sw.want}%, not ${assign[i]}%. ${data.explain}`, "is-bad");
@@ -306,6 +308,7 @@ export default function harmony() {
         feedback,
         h("div", { class: "row cg-next" }, nextBtn),
         h("p", { class: "cg-keys muted" }, h("kbd", null, "1-4"), " choose  ", h("kbd", null, "R"), " reset  ", h("kbd", null, "Enter"), " next round")));
+    if (focus) taps.mark();
     if (focus) game.querySelector(".cg-answer, .cg-wedge[tabindex='0'], input[type=radio]")?.focus({ preventScroll: true });
   }
 
@@ -316,7 +319,7 @@ export default function harmony() {
     const end = h("section", { class: "cg-end" },
       h("h2", { tabindex: -1 }, "Harmony complete"),
       h("p", { class: "cg-end-total num" }, `${total}`, h("span", null, ` of ${MAX} points`)),
-      h("p", { class: "muted" }, improved ? "New best score." : `Best so far: ${Math.max(best0, total)} points.`),
+      h("p", { class: "muted" }, improved ? "New best score." : `Best so far: ${get().best.harmony || total} points.`),
       h("div", { class: "row cg-end-actions" },
         h("button", { class: "btn primary", type: "button", onclick: restart }, "Play again"),
         h("a", { class: "btn", href: LEAVE }, icon("left"), "Back to lesson")));

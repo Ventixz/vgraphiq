@@ -7,7 +7,7 @@ import { hsbToHex, matchScore, makeRound, gaps } from "./color-core.js";
 const LEAVE = "#/m/color/l1/drill";
 const ROUNDS = 5, MAX = ROUNDS * 200;
 const CHANNELS = [
-  { key: "h", label: "Hue", min: 0, max: 360, near: 8 },
+  { key: "h", label: "Hue", min: 0, max: 359, near: 8 },
   { key: "s", label: "Saturation", min: 0, max: 100, near: 4 },
   { key: "b", label: "Brightness", min: 0, max: 100, near: 4 },
 ];
@@ -40,6 +40,12 @@ export function shell({ title, leave, stats = [] }) {
   };
 }
 
+/** True at most once per 350 ms, so a double click or double Enter cannot act on a screen the learner has not seen. */
+export function gate() {
+  let last = -Infinity;
+  return { mark: () => { last = performance.now(); }, open: () => performance.now() - last > 350 };
+}
+
 /** One plain sentence about the gap, in the spec's voice ("Your hue was close. Target is 12 brighter."). */
 export function hint(target, mine) {
   const d = gaps(target, mine);
@@ -61,7 +67,8 @@ const tracks = (m) => ({
 
 export default function colorMatch() {
   const sh = shell({ title: "Color Match", leave: LEAVE, stats: ["Round", "Score", "Best"] });
-  const best0 = get().best["color-match"] || 0;
+  const best = () => Math.max(get().best["color-match"] || 0, total);
+  const taps = gate();
   const sliders = {}, readouts = {};
   let round = 0, total = 0, target, mine, checked = false;
 
@@ -85,7 +92,7 @@ export default function colorMatch() {
   const halfM = h("div", { class: "cg-half cg-mine", role: "img", "aria-label": "Your color" });
   const readT = h("p", { class: "cg-read num" }), readM = h("p", { class: "cg-read num" });
   const result = h("p", { class: "cg-result", "aria-live": "polite" });
-  const action = h("button", { class: "btn primary", type: "button", onclick: () => (checked ? next() : check()) }, "Check match");
+  const action = h("button", { class: "btn primary", type: "button", onclick: () => { if (!taps.open()) return; taps.mark(); checked ? next() : check(); } }, "Check match");
   const game = h("div", { class: "cg-play" },
     h("h2", { class: "cg-prompt" }, "Adjust the color until it matches the target"),
     h("div", { class: "cg-caps" }, h("p", { class: "cg-cap" }, "Target color"), h("p", { class: "cg-cap" }, "Your color")),
@@ -98,7 +105,9 @@ export default function colorMatch() {
     const tr = tracks(mine);
     for (const ch of CHANNELS) {
       sliders[ch.key].input.style.setProperty("--track", tr[ch.key]);
-      sliders[ch.key].out.textContent = String(Math.round(mine[ch.key])) + (ch.key === "h" ? "°" : "");
+      const text = String(Math.round(mine[ch.key])) + (ch.key === "h" ? "°" : "");
+      sliders[ch.key].out.textContent = text;
+      sliders[ch.key].input.setAttribute("aria-valuetext", text);
       sliders[ch.key].input.value = mine[ch.key];
     }
     halfM.style.setProperty("--c", mHex());
@@ -116,7 +125,7 @@ export default function colorMatch() {
     action.textContent = "Check match";
     sh.set("Round", `${round + 1} of ${ROUNDS}`);
     sh.set("Score", String(total));
-    sh.set("Best", String(Math.max(best0, total)));
+    sh.set("Best", String(best()));
     sh.points(total, MAX);
     paint();
     halfT.style.setProperty("--c", tHex());
@@ -140,7 +149,7 @@ export default function colorMatch() {
     result.classList.add("is-in");
     action.textContent = round + 1 < ROUNDS ? "Next round" : "See results";
     sh.set("Score", String(total));
-    sh.set("Best", String(Math.max(best0, total)));
+    sh.set("Best", String(best()));
     sh.points(total, MAX);
     action.focus();
   }
@@ -157,7 +166,7 @@ export default function colorMatch() {
     const end = h("section", { class: "cg-end" },
       h("h2", { tabindex: -1 }, "Round complete"),
       h("p", { class: "cg-end-total num" }, `${total}`, h("span", null, ` of ${MAX} points`)),
-      h("p", { class: "muted" }, improved ? "New best score." : `Best so far: ${Math.max(best0, total)} points.`),
+      h("p", { class: "muted" }, improved ? "New best score." : `Best so far: ${best()} points.`),
       h("div", { class: "row cg-end-actions" },
         h("button", { class: "btn primary", type: "button", onclick: restart }, "Play again"),
         h("a", { class: "btn", href: LEAVE }, icon("left"), "Back to lesson")));

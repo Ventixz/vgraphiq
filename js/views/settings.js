@@ -32,7 +32,7 @@ const KEYS = [
 ];
 const FAQ = [
   ["How do I open a module?", "Go to Modules and choose a fundamental. Pen tool and Color harmony have lessons. Letter shaping and Typography are in preparation. Lessons open one at a time. Most run through four steps: learn, drill, transfer and self check."],
-  ["How do I earn XP and badges?", "XP comes from finishing steps: Learn 40, Drill 60, Transfer 50, Self check 40 and Reflection 20. Each About document adds 10, and every 10 Bézier points adds 1 XP. Color Match and Harmony add no XP, but their scores count toward badges. The Dashboard lists all eight badges and how to earn each."],
+  ["How do I earn XP and badges?", "XP comes from finishing steps: Learn 40, Drill 60, Transfer 50, Self check 40 and Reflection 20. Each About document adds 10, and every 10 Bézier points adds 1 XP. Color Match and Harmony earn the Drill XP when you finish them, and their scores count toward badges. The Dashboard lists all eight badges and how to earn each."],
   ["How do I reset my progress?", "Go to Privacy & security and choose Erase all progress. This removes your progress and profile from this browser and cannot be undone. Use Download my data first if you want a copy."],
   ["Why is a lesson locked?", "Lessons in a module open in order. Finish every step of the lesson before to unlock the next one. Modules themselves are never locked."],
 ];
