@@ -79,6 +79,9 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 11. A class name passed as a modifier can collide with a global one. `mark("nav")` gave the logo the whole navigation bar's styles.
 12. GitHub Pages from a branch publishes every file in the repo. Deploy a chosen folder when the repo holds notes.
 
+13. Send reviewers back to anything they were told to skip. The color games were skipped while being rebuilt, and the late review found that a double click could score a round the learner never saw.
+14. In Figma, bind variables only to opaque paints. Binding turned translucent whites solid, which hid the color swatches. Look at every imported frame, not a sample.
+
 ## Rebuild the figures
 
 The source export is not in the repo. Fetch it again with `tools/fetch_canva.py` into `reference/`, sample colors with `tools/palette.py`, and trace the wordmark with `tools/wordmark.py`. Screens come from the running site (`python tools/serve.py`) at 1280 x 800 and 390 x 844.

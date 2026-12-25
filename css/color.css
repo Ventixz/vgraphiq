@@ -160,7 +160,7 @@ body:has(.cg-game) { padding-bottom: 0; }
   .cg-stage { gap: var(--s1); }
   .cg-tip { display: block; padding: var(--s2) var(--s3); }
   .cg-tip .icon { display: none; }
-  .cg-wheel-wrap { width: min(240px, 100%); }
+  .cg-wheel-wrap { width: min(220px, 100%); }
   .cg-answers { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
   .cg-answer { min-height: 2.75rem; padding: .5rem .6rem; font-size: .875rem; }
   .cg-answer { gap: .4rem; } .cg-answer.is-right .cg-key, .cg-answer.is-wrong .cg-key { display: none; }
