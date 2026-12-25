@@ -27,8 +27,8 @@ async function device(opts = {}) {
 }
 async function login(p, who, password = who.password) {
   await p.goto(APP + "#/login");
-  await p.getByLabel("Email").fill(who.email);
-  await p.getByLabel("Password").fill(password);
+  await p.getByLabel("Email", { exact: true }).fill(who.email);
+  await p.getByLabel("Password", { exact: true }).fill(password);
   await p.btn("Log in").click();
 }
 const inside = (p) => p.locator("#nav:not([hidden])").waitFor();
@@ -145,6 +145,13 @@ test("two-factor from setup to login to off", async () => {
   await p.goto(APP + "#/dashboard"); await p.at(/#\/code/); assert.equal((await stored(p)).includes(`vgraphiqlive:${a.me}`), false, "no record is opened before the code");
   await p.reload(); await p.at(/#\/code/);
   await p.getByLabel("6-digit code").fill(totp(secret, Date.now() + 30000)); await p.btn("Continue").click(); await inside(p);
+  await p.go("settings/privacy"); await p.getByRole("button", { name: "Manage two-factor" }).click(); await p.getByLabel("6-digit code").fill("000000"); await p.btn("Turn off").click(); await p.getByText("That code isn't right").waitFor();
+  for (let i = 0; i < 2 && !(await p.getByText("Off. Add an extra").count()); i++) { // a code works once, so wait for a fresh one
+    await p.waitForTimeout(30000 - (Date.now() % 30000) + 500);
+    await p.getByLabel("6-digit code").fill(totp(secret, Date.now() + 30000)); await p.btn("Turn off").click(); await p.waitForTimeout(1500);
+  }
+  await p.getByText("Off. Add an extra").waitFor(); await p.btn("Log out").click(); await p.at(/#\/login/);
+  await login(p, a); await inside(p);
 });
 
 test("change the password, and see other devices go", async () => {

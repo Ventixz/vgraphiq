@@ -30,8 +30,8 @@ Each lesson runs learn, drill, transfer, self check. Transfer files are opened i
 
 ## Capabilities and Constraints
 
-- Static hosting: no real accounts, uploads or shared leaderboard. Those are labeled demos. Progress lives in the browser.
-- The demo password form asks for a made-up password and never stores it. Nothing else asks for one.
+- Static hosting with a Supabase project behind it: real accounts, classes and file hand-in. No other server.
+- Passwords go straight to the login service and are never stored by the app.
 - Letter Shaping, Typography and Color Harmony lesson 3 have no curriculum in the prototype. They are shown as in preparation and must not be invented.
 
 ## Brand Commitments
@@ -46,7 +46,7 @@ Lesson text, tables and TESDA criteria from the prototype (Training Regulations 
 
 1. The learner touches the idea: every definition has something to drag.
 2. Progress is earned and derived, never hardcoded.
-3. Say plainly what is saved, where, and what is only a demo.
+3. Say plainly what is saved, where, and who can see it.
 4. The tool gets out of the way of the drill.
 
 ## Accessibility & Inclusion

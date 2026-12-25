@@ -2,9 +2,11 @@
 
 A web app for learning vector graphics by doing. You read a short lesson, play a drill until your hand knows the move, then repeat it in real design software.
 
-It's a static site, so there is nothing to install or build. Progress is saved in the browser you learn with.
+This is the `production` branch. Learners have real accounts, progress follows them between devices, and instructors run classes and collect files. The site is static and talks to a [Supabase](https://supabase.com) project.
 
-**Live:** <https://ventixz.github.io/vgraphiq/> · **First version:** <https://ventixz.github.io/vgraphiqlegacy/> · **Design:** [Figma file](https://www.figma.com/design/n4Kc07HJSlt1NvuhrWkem9)
+**Not connected yet:** it needs a Supabase project first. Follow [docs/PRODUCTION.md](docs/PRODUCTION.md).
+
+**Other versions:** the [demo](https://ventixz.github.io/vgraphiq/) on `main` acts out accounts in the browser, and the [first version](https://ventixz.github.io/vgraphiqlegacy/) has none. **Design:** [Figma file](https://www.figma.com/design/n4Kc07HJSlt1NvuhrWkem9)
 
 ![Twelve screens of the site](process/09-final-screens.jpg)
 
@@ -31,7 +33,9 @@ python tools/serve.py
 
 Then go to <http://localhost:4173/vgraphiq/>. The path matches GitHub Pages, which serves the repo from a subfolder.
 
-Run the tests with Node 22 or newer:
+Without a database address the app only shows a "not connected" page. The guide in `docs/PRODUCTION.md` covers that and the tests that need a database.
+
+Run the unit tests with Node 22 or newer:
 
 ```
 npm test
@@ -51,6 +55,8 @@ Then open <http://localhost:8080>. The build runs the tests first. The container
 |---|---|
 | `js/app.js` | Router and navigation |
 | `js/store.js` | The saved learner record. Locks, XP, badges and percentages are all worked out from it |
+| `js/session.js` `js/sync.js` `js/cloud.js` | Login, saving to the database, and the Supabase client |
+| `supabase/` | Tables, access rules and local settings |
 | `js/content/` | Course text as data. Edit `pen.js` or `color.js` to change a lesson |
 | `js/views/` | One file per screen |
 | `js/games/` | The three drills, with scoring kept in `bezier-core.js` and `color-core.js` |
@@ -61,15 +67,14 @@ Then open <http://localhost:8080>. The build runs the tests first. The container
 
 To open a module that is still in preparation, give it `docs` and `lessons` in the same format as `js/content/pen.js`.
 
-## What is only a demo
+## Accounts and classes
 
-There is no backend, so anything that needs one is acted out in the browser and labeled as a demo or a sample:
+- Sign up with email and password, or Google if you turn it on. Email confirmation, password reset, two-factor and a list of signed-in devices all work.
+- Progress is saved to the account, with a copy in the browser so a dropped connection loses nothing.
+- Anyone can create a class and share its 8-character code. That person sees the learners who join, downloads their files and sends feedback.
+- Guests can practice without an account. Their progress stays in the browser until they choose to add it to one.
 
-- Change password, two-factor authentication, login activity and the privacy switches
-- Google sign-in, which opens a sample profile
-- The classmates on the leaderboard, notifications, and sending a file to an instructor
-
-Passwords and codes typed into the demo are never stored. The app keeps only the date of the change. Profile photos do work: they are cropped to 256 px and saved in the browser with everything else.
+Game scores are calculated in the browser. The database checks that they are possible, but it can't prove they were earned, so grade from the files.
 
 ## License
 
