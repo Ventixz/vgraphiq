@@ -52,8 +52,8 @@ export default function dashboard() {
   const el = h("div", { class: "wrap db" },
     h("header", { class: "db-head" }, h("h1", null, "Dashboard"), h("p", { class: "muted" }, "Everything here comes from your progress in this browser.")),
     h("div", { class: "db-grid" },
-      h("div", { class: "db-main" }, strip(), progress(), proficiencySection(), badgeSection(), notes()),
-      h("div", { class: "db-side" }, streakSection(), tasks(), leaderboard())));
+      h("div", { class: "db-main" }, strip(), progress(), proficiencySection(), badgeSection()),
+      h("div", { class: "db-side" }, streakSection(), tasks(), leaderboard(), notes())));
   el.title = "Dashboard";
   return el;
 }

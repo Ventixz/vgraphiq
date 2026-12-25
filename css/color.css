@@ -5,7 +5,6 @@ main:has(> .cg-game) { padding: 0; }
 body:has(.cg-game) { padding-bottom: 0; }
 
 .cg-game { min-height: 100dvh; display: flex; flex-direction: column; background: var(--sheet); }
-.cg-game h2 { font-size: var(--t-lg); }
 
 /* shared shell: content starts at the top so nothing re-centres when feedback appears */
 .cg-top { display: flex; align-items: center; gap: var(--s3) var(--s5); flex-wrap: wrap; padding: var(--s3) var(--s5); border-bottom: 1px solid var(--line); background: rgb(255 253 250 / .9); }
@@ -22,7 +21,7 @@ body:has(.cg-game) { padding-bottom: 0; }
 
 /* Color Match */
 .cg-play { width: min(40rem, 100%); display: flex; flex-direction: column; gap: var(--s2); }
-.cg-prompt { font-size: var(--t-lg); font-weight: 750; text-align: center; margin: 0; text-wrap: balance; }
+.cg-prompt { font-weight: 750; text-align: center; margin: 0; text-wrap: balance; }
 .cg-caps, .cg-reads { display: grid; grid-template-columns: 1fr 1fr; }
 .cg-cap { text-align: center; font-weight: 600; font-size: .9375rem; color: var(--ink-2); margin: 0; }
 .cg-pair { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: clamp(8rem, 28vh, 12.5rem); border-radius: var(--r3); overflow: hidden; box-shadow: var(--shadow-2); isolation: isolate; }
@@ -70,7 +69,7 @@ body:has(.cg-game) { padding-bottom: 0; }
 .cg-play.is-in .cg-stage { animation: cg-in 320ms var(--out) both; }
 .cg-play.is-in .cg-tip { animation: cg-in 320ms var(--out) 40ms both; }
 @keyframes cg-in { from { opacity: 0; transform: translateY(8px); } }
-.cg-stage-title { font-size: var(--t-lg); font-weight: 750; margin: 0; text-align: center; }
+.cg-stage-title { font-weight: 750; margin: 0; text-align: center; }
 .cg-prompt-line { margin: 0; color: var(--ink-2); text-align: center; text-wrap: balance; max-width: 52ch; font-size: .9375rem; }
 .cg-id-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--s5); width: 100%; }
 .cg-wheel-wrap { width: min(340px, 100%); flex: none; }
@@ -149,7 +148,6 @@ body:has(.cg-game) { padding-bottom: 0; }
   .cg-stats > div { display: flex; gap: .35rem; align-items: baseline; }
   .cg-stats dt { font-size: .75rem; }
   .cg-stats dd { font-size: .875rem; }
-  .cg-stage-title { font-size: 1.0625rem; }
   .cg-prompt-line { font-size: .875rem; }
   .cg-feedback { font-size: .8125rem; line-height: 1.4; padding: .35rem .6rem; min-height: 2.25rem; }
   .cg-body { padding: var(--s3) var(--s4); }

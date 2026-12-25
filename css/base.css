@@ -15,7 +15,7 @@ h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
 h1 { font-size: var(--t-3xl); font-weight: 850; letter-spacing: -.03em; }
 h2 { font-size: var(--t-xl); font-weight: 800; letter-spacing: -.02em; }
 h3 { font-size: var(--t-lg); font-weight: 750; letter-spacing: -.01em; }
-p { text-wrap: pretty; }
+p, li { text-wrap: pretty; }
 a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
 button, input, textarea, select { font: inherit; color: inherit; caret-color: var(--purple); }
@@ -103,10 +103,13 @@ textarea.input { min-height: 9rem; resize: vertical; line-height: 1.6; }
 .switch:checked { background: var(--purple); } .switch:checked::before { transform: translateX(1.25rem); }
 
 /* data table */
-.table { overflow-x: auto; border-radius: var(--r2); box-shadow: 0 0 0 1px var(--line); background: #fff; }
+/* no frame of its own: tables always sit inside a sheet or panel */
+.table { overflow-x: auto; }
 .table table { width: 100%; border-collapse: collapse; font-size: .9375rem; line-height: 1.5; }
 .table th { text-align: left; background: #ffe2ab; font-weight: 750; padding: .7rem 1rem; }
-.table td { padding: .8rem 1rem; border-top: 1px solid var(--line); vertical-align: top; }
+.table th:first-child { border-radius: var(--r1) 0 0 var(--r1); } .table th:last-child { border-radius: 0 var(--r1) var(--r1) 0; }
+.table td { padding: .8rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table tr:last-child td { border-bottom: 0; }
 .table td:first-child { font-weight: 650; }
 .table.wide table { min-width: 34rem; }
 
@@ -138,7 +141,8 @@ textarea.input { min-height: 9rem; resize: vertical; line-height: 1.6; }
   .panel { padding: var(--s4); border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+  /* nothing travels or grows; color and opacity still fade, so feedback stays visible */
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-property: opacity, color, background-color, box-shadow, fill, stroke !important; scroll-behavior: auto !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1ms !important; }
 }
 @media (prefers-reduced-transparency: reduce) { .nav { background: #fffdfa; backdrop-filter: none; } }

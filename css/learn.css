@@ -138,6 +138,8 @@ main:has(.lp) { padding-top: var(--s4); padding-bottom: var(--s6); }
 /* a text-only column, centred in the sheet */
 .lp-narrow { max-width: 44rem; width: 100%; margin-inline: auto; }
 /* the diagram lays itself out; pen canvases only give up height so the slide controls stay in view */
+/* the sheet is already the card, so a color figure sits on it without a frame */
+.lp-visual .cd { padding: 0; background: none; border-radius: 0; box-shadow: none; }
 .lp-visual .pd-svg { max-height: max(15rem, 100dvh - 27rem); }
 .lp-split .table.wide table { min-width: 0; font-size: .875rem; } .lp-split .table :is(td, th) { padding: .5rem .7rem; }
 .lp-copy { display: grid; gap: var(--s2); align-content: start; }
@@ -163,8 +165,8 @@ main:has(.lp) { padding-top: var(--s4); padding-bottom: var(--s6); }
 /* transfer: a dashed drop zone */
 .lp-transfer > h2 { margin-bottom: 0; }
 .lp-file { display: grid; gap: var(--s3); justify-items: stretch; }
-.lp-dropzone { display: grid; justify-items: center; gap: var(--s2); padding: var(--s6) var(--s5); border: 2px dashed #cdbcb4; border-radius: var(--r2); background: var(--sunken); text-align: center; transition: border-color var(--base), background var(--base); }
-.lp-dropzone.is-over { border-color: var(--anchor); background: #fff; }
+.lp-dropzone { display: grid; justify-items: center; gap: var(--s2); padding: var(--s6) var(--s5); border: 2px dashed #b9a59c; border-radius: var(--r2); text-align: center; transition: border-color var(--base), background var(--base); }
+.lp-dropzone.is-over { border-color: var(--anchor); background: var(--sunken); }
 .lp-drop-text { font-weight: 650; }
 .lp-drop { position: relative; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem 1.1rem; border-radius: var(--pill); background: #fff; box-shadow: inset 0 0 0 1px var(--line), var(--shadow-1); font-weight: 650; cursor: pointer; }
 .lp-drop:hover { box-shadow: inset 0 0 0 1px #d9c4b8, var(--shadow-2); }
@@ -233,11 +235,11 @@ button.sel:focus-visible { outline: none; }
   .md-lnum { font-size: var(--t-xl); }
   .md-lfoot { margin-bottom: 0; }
   .md-doc { padding: var(--s4); }
-  .md-prep { grid-template-columns: 1fr; }
+  .md-prep { gap: var(--s4); align-items: start; }
   .md-tabs ul { mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--s4) * -1); padding: 3px var(--s4); }
   .md-tab { white-space: nowrap; }
-  .md-tile { width: 6.5rem; height: 6.5rem; }
-  .md-tile .m-art { width: 5rem; }
+  .md-tile { width: 5rem; height: 5rem; border-radius: var(--r2); }
+  .md-tile .m-art { width: 3.75rem; }
 
   .lp-head { padding: var(--s3) var(--s4) var(--s4); grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .lp-path ol { flex-wrap: nowrap; gap: 3px; }
@@ -247,6 +249,7 @@ button.sel:focus-visible { outline: none; }
   .lp-head h1 { font-size: var(--t-xl); }
   .lp-sheet { padding: var(--s4); }
   .lp-view { min-height: 18rem; }
+  .lp-slide h3 { font-size: 1rem; }
   .lp-split { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .lp-visual .pd-svg { max-height: none; }
   .lp-controls { position: static; margin: 0; padding: var(--s4) 0 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

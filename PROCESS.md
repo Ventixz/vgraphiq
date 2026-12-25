@@ -64,6 +64,14 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 **Checks:** all ten levels traced with real pointer events on desktop, three on a phone viewport. 26 unit tests cover scoring, color maths and saved progress. A scripted walk goes from a blank browser through register, eight slides, five levels, file, self check, unlock, dashboard, reload, log out and erase.
 **Speed:** the first visit to a lesson took 830 ms on a local server because its files loaded in a chain of four. Screens are now fetched in the background after the first paint, and the same visit takes under 100 ms.
 
+## 6. Re-check with Impeccable 4.13.20, and Docker
+
+**How:** `impeccable detect --cdp` against a seeded learner on 29 screens at 1280 x 800 and 375 x 812, so it could reach pages behind the profile gate.
+**Found and fixed:** tables and color figures framed inside the lesson sheet (card in a card), game headings only 1.19 times the body size because an old rule beat the new one, a dashboard with one long column (Notes moved to the side), an icon tile stacked over a heading on phones, single words left on a last line.
+**Also changed:** reduced motion used to cut every transition to 1 ms. Movement is still off, but color and opacity now fade, so feedback stays visible.
+**Left alone:** the hover shift in pen diagrams (measured, no box on the page changes size), the dashed drop zone, the even spacing in the account form.
+**Docker:** nginx, non-root, read-only, 30 MB. This PC has no WSL, so the container is built and checked on GitHub's runners: every site file is compared byte for byte and private files must return 404.
+
 ## Takeaways
 
 1. Read a slide deck in full before choosing an architecture. 116 screens turned out to be two lessons' worth of repeated patterns, so the site is one lesson player fed by data.
@@ -81,6 +89,9 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 
 13. Send reviewers back to anything they were told to skip. The color games were skipped while being rebuilt, and the late review found that a double click could score a round the learner never saw.
 14. In Figma, bind variables only to opaque paints. Binding turned translucent whites solid, which hid the color swatches. Look at every imported frame, not a sample.
+
+15. Scan gated screens with a seeded browser session. A plain URL scan only ever sees the sign-up page.
+16. A Pages deploy can fail right after a good upload because GitHub cannot find the artifact yet. Retry once in the workflow.
 
 ## Rebuild the figures
 
