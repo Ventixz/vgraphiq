@@ -80,6 +80,14 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 **Decided:** kept the deck's rows, order and labels from the Privacy & Security screen, in the site's calmer white rows. Manage opens in place, so no dialog is needed.
 **Checked:** a typed password was searched for in localStorage, sessionStorage and the exported JSON, with no match. A 4000 x 2600 image saves as about 6 KB. A full browser storage shows an error and leaves the record intact. `impeccable detect` is clean on all seven changed screens at both sizes.
 
+## 8. Production version with a database
+
+![Dashboard, class page, devices, two-factor, offline and code screens](process/12-production.jpg)
+
+**What:** real accounts, sync between devices, classes, file hand-in with feedback, two-factor and device sign-out on Supabase, in the `production` branch.
+**How it was checked:** GitHub's runners start a full Supabase stack. 13 tests try to break the access rules and 12 drive the app in a browser with real email links. The screens above come from those runs.
+**What broke:** the "Saved to your account" line stopped updating because it registered itself before the page transition had attached it. A visitor with an expired link was sent to Register, where the message was not shown. An independent review found 12 more, among them a cached copy left on a remotely signed out computer and a "saved" message when the database had changed nothing. Each fix that can be tested has a test.
+
 ## Takeaways
 
 1. Read a slide deck in full before choosing an architecture. 116 screens turned out to be two lessons' worth of repeated patterns, so the site is one lesson player fed by data.
