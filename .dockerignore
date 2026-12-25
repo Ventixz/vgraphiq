@@ -1,0 +1,9 @@
+*
+!index.html
+!package.json
+!assets
+!css
+!js
+!practice
+!tests
+!docker/nginx.conf

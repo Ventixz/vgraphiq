@@ -37,6 +37,14 @@ Run the tests with Node 22 or newer:
 npm test
 ```
 
+### With Docker
+
+```
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. The build runs the tests first. The container is nginx running as a normal user, with a read-only file system, and it holds only the site files.
+
 ## Where things live
 
 | Path | Purpose |

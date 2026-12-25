@@ -1,0 +1,38 @@
+# Builds the container and checks what it really serves.
+name: Docker
+on:
+  push:
+    paths: [Dockerfile, compose.yaml, .dockerignore, docker/**, index.html, assets/**, css/**, js/**, practice/**, tests/**, package.json, .github/workflows/docker.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait --wait-timeout 60
+      - name: Every site file is served byte for byte
+        run: |
+          n=0
+          while read -r f; do
+            curl -fsS "http://127.0.0.1:8080/$f" | cmp - "$f"; n=$((n+1))
+          done < <(git ls-files index.html assets css js practice)
+          echo "$n files match"
+      - name: Nothing else is served, and headers are right
+        run: |
+          set -x
+          for f in PROCESS.md README.md package.json Dockerfile tests/store.test.mjs process/01-source-screens.jpg .git/config; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/$f")" = 404
+          done
+          curl -sI http://127.0.0.1:8080/ | tee h.txt
+          grep -qi "frame-ancestors 'none'" h.txt; grep -qi 'nosniff' h.txt; grep -qi 'cache-control: no-cache' h.txt
+          curl -sI http://127.0.0.1:8080/js/app.js | grep -qi 'content-type: application/javascript'
+          curl -sI http://127.0.0.1:8080/assets/fonts/inter-var.woff2 | tee f.txt
+          grep -qi 'font/woff2' f.txt; grep -qi 'max-age=2592000' f.txt; grep -qi 'nosniff' f.txt
+          curl -sI -H 'Accept-Encoding: gzip' http://127.0.0.1:8080/js/logo.js | grep -qi 'content-encoding: gzip'
+          test "$(docker compose exec -T vgraphiq id -u)" != 0
+          docker image ls vgraphiq --format '{{.Size}}'
+      - if: failure()
+        run: docker compose logs
