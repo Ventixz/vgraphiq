@@ -1,8 +1,9 @@
 // Hash router + navigation. A view is a function (params) => Element.
 // Optional on the element: .title, .bare (hide nav), .cleanup(), .update(params) -> true when it handled the change itself.
 import { h, icon, calm } from "./ui.js";
-import { get } from "./store.js";
+import { get, logOut } from "./store.js";
 import { mark, wordmark } from "./logo.js";
+import { watchModules, introFor, settle } from "./module-intro.js";
 
 const ROUTES = [
   [/^\/?$/, () => import("./views/home.js"), []],
@@ -24,9 +25,10 @@ let view = null, viewLoad = null, token = 0;
 
 const ind = h("span", { class: "ind", "aria-hidden": "true" });
 const links = LINKS.map(([href, label, ic]) => h("a", { href }, icon(ic), label));
+const out = h("button", { class: "nav-out", type: "button", onclick: () => { logOut(); location.hash = "#/login"; } }, icon("logout"), "Log out");
 nav.append(h("div", { class: "wrap" },
   h("a", { class: "brand", href: "#/", "aria-label": "VGRAPHIQ home" }, mark(), wordmark()),
-  h("nav", { "aria-label": "Main" }, links, ind)));
+  h("nav", { "aria-label": "Main" }, links, ind), out));
 
 function paintNav(path) {
   let on = null;
@@ -56,6 +58,7 @@ async function route() {
     sessionStorage.setItem("vgraphiq:next", location.hash);
     return location.replace(get().prefs.lastUser ? "#/login" : "#/register");
   }
+  const intro = introFor(path);
   const hit = ROUTES.map(([re, load, names]) => [re.exec(path), load, names]).find(([m]) => m);
   const params = hit ? Object.fromEntries(hit[2].map((n, i) => [n, hit[0][i + 1]])) : {};
   if (hit && hit[1] === viewLoad && view?.update?.(params)) { document.title = `${view.title} | VGRAPHIQ`; return; }
@@ -63,6 +66,7 @@ async function route() {
   let next;
   try { next = hit ? (await hit[1]()).default(params) : missing(); }
   catch (e) { console.error(e); next = broken(); }
+  if (intro) await intro.covered;
   if (mine !== token) return next?.cleanup?.(); // a newer navigation won
   next ||= missing();
 
@@ -77,17 +81,19 @@ async function route() {
     paintNav(path);
   };
   const first = !view;
-  if (first || calm() || !document.startViewTransition) swap();
+  if (first || intro || calm() || !document.startViewTransition) swap();
   else {
     const vt = document.startViewTransition(swap);
     vt.ready.catch(() => {}); // rejects when a newer navigation cuts this one short, which is fine
     await vt.updateCallbackDone;
   }
   if (!first) { const t = next.querySelector("h1") || main; t.tabIndex = -1; t.focus({ preventScroll: true }); }
+  if (intro) settle(intro, next);
 }
 
 document.querySelector("[data-skip]").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 addEventListener("hashchange", route);
+watchModules(main);
 new ResizeObserver(() => paintNav(location.hash.slice(1) || "/")).observe(nav);
 document.fonts?.ready.then(() => paintNav(location.hash.slice(1) || "/"));
 route();

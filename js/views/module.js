@@ -22,7 +22,8 @@ function lessonsPage(m, lessons) {
   const pct = Math.round(moduleProgress(m) * 100);
   return h("div", { class: "wrap md-page" },
     h("header", { class: "md-head" },
-      h("div", null,
+      h("div", { class: "md-tile", "aria-hidden": "true" }, moduleArt(m.id)),
+      h("div", { class: "md-headtext" },
         h("h1", null, m.title),
         h("p", { class: "md-lede" }, m.blurb),
         h("div", { class: "md-overall" },

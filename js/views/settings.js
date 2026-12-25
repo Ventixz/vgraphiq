@@ -1,6 +1,6 @@
 // Settings: one view, five panels. Switching tabs swaps the panel and moves one indicator; the route never remounts.
 import { h, icon, toast } from "../ui.js";
-import { get, set, wipe } from "../store.js";
+import { get, set, wipe, logOut } from "../store.js";
 import { avatar, avatarIndex, avatarStyle, AVATAR_NAMES, nameError, emailError, fieldBox, submitChecks, formActions } from "./auth.js";
 import { securitySection, privacyPrefs } from "./security.js";
 
@@ -288,11 +288,7 @@ function privacyPanel() {
 
   const logout = h("button", {
     class: "btn", type: "button",
-    onclick: () => {
-      // A guest is never parked as the device profile, so logging out as a guest keeps the real one.
-      set((st) => { if (st.user && !st.user.guest) st.prefs.lastUser = st.user; st.user = null; });
-      location.hash = "#/login";
-    },
+    onclick: () => { logOut(); location.hash = "#/login"; },
   }, icon("logout"), "Log out");
 
   return h("div", { class: "st-pane" },

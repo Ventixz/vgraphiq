@@ -32,6 +32,8 @@ export function clean(raw) {
 let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch { state = blank(); }
 
+/** Close the profile but keep it on this device. A guest is never parked, so logging out as a guest keeps the real one. */
+export const logOut = () => set((st) => { if (st.user && !st.user.guest) st.prefs.lastUser = st.user; st.user = null; });
 export const get = () => state;
 /** Returns false when the browser refused to save, for example because storage is full. */
 export function set(change) {

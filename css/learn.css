@@ -24,9 +24,23 @@
 /* ---------- module page ---------- */
 .md-page { padding-top: 0; }
 .md-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); flex-wrap: wrap; }
+.md-headtext { flex: 1; min-width: min(100%, 18rem); }
 .md-head h1 { font-size: var(--t-3xl); }
 .md-back { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .md-back:hover { text-decoration: underline; }
+.md-head .md-tile { flex: none; width: 7.5rem; height: 7.5rem; }
+.md-head .md-tile .m-art { width: 5.5rem; }
+
+/* choosing a module (js/module-intro.js): the veil is the card, then the screen, then the tile */
+.mi { position: fixed; inset: 0; z-index: 50; overflow: hidden; cursor: pointer; }
+.mi-veil { position: absolute; inset: 0; background: radial-gradient(120% 100% at 30% 20%, var(--cream) 0%, var(--gold) 55%, var(--pink) 100%); }
+.mi .m-art { position: absolute; overflow: visible; transform-origin: 50% 50%; }
+.mi-name { position: absolute; inset-inline: 1rem; text-align: center; font-size: var(--t-3xl); font-weight: 850; letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; }
+.is-arriving :is(.md-lessons > li, .md-about) { animation: md-rise 460ms var(--out) 180ms backwards; }
+.is-arriving .md-lessons > li:nth-child(2) { animation-delay: 240ms; }
+.is-arriving .md-lessons > li:nth-child(3) { animation-delay: 300ms; }
+.is-arriving .md-about { animation-delay: 340ms; }
+@keyframes md-rise { from { opacity: 0; transform: translateY(18px); } }
 .md-lede { color: var(--ink-2); font-size: var(--t-lg); max-width: 60ch; margin-top: var(--s2); }
 .md-overall { display: grid; gap: var(--s2); max-width: 26rem; margin-top: var(--s4); }
 .md-overall .bar { background: #e9e2e6; }
@@ -240,6 +254,10 @@ button.sel:focus-visible { outline: none; }
   .md-tab { white-space: nowrap; }
   .md-tile { width: 5rem; height: 5rem; border-radius: var(--r2); }
   .md-tile .m-art { width: 3.75rem; }
+  .md-head { gap: var(--s3) var(--s4); }
+  .md-head .md-tile { width: 5rem; height: 5rem; }
+  .md-head .md-tile .m-art { width: 3.75rem; }
+  .md-headtext { min-width: 0; flex-basis: calc(100% - 7rem); }
 
   .lp-head { padding: var(--s3) var(--s4) var(--s4); grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .lp-path ol { flex-wrap: nowrap; gap: 3px; }

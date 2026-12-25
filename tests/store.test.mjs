@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clean, complete, score, get, lessonState, moduleProgress, xp, nextUp, badges, streak, wipe } from "../js/store.js";
+import { clean, complete, score, get, lessonState, moduleProgress, xp, nextUp, badges, streak, wipe, set, logOut } from "../js/store.js";
 import { findModule } from "../js/content/index.js";
 
 test("damaged records are dropped entry by entry", () => {
@@ -36,4 +36,11 @@ test("best scores never go down, and empty modules stay in preparation", () => {
   const color = findModule("color");
   assert.equal(lessonState(color, color.lessons[2]), "soon");
   assert.equal(badges().length, 8);
+});
+test("logging out keeps the profile and progress, and a guest never replaces it", () => {
+  set((st) => { st.user = { name: "Ana", email: "", bio: "", role: "Student" }; });
+  complete("pen/about/glance"); logOut();
+  assert.equal(get().user, null); assert.equal(get().prefs.lastUser.name, "Ana"); assert.ok(get().done["pen/about/glance"]);
+  set((st) => { st.user = { name: "Guest", email: "", bio: "", role: "Student", guest: true }; }); logOut();
+  assert.equal(get().prefs.lastUser.name, "Ana");
 });
