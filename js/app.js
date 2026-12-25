@@ -78,13 +78,17 @@ async function route() {
   };
   const first = !view;
   if (first || calm() || !document.startViewTransition) swap();
-  else await document.startViewTransition(swap).updateCallbackDone;
+  else {
+    const vt = document.startViewTransition(swap);
+    vt.ready.catch(() => {}); // rejects when a newer navigation cuts this one short, which is fine
+    await vt.updateCallbackDone;
+  }
   if (!first) { const t = next.querySelector("h1") || main; t.tabIndex = -1; t.focus({ preventScroll: true }); }
 }
 
 document.querySelector("[data-skip]").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
 addEventListener("hashchange", route);
-addEventListener("resize", () => paintNav(location.hash.slice(1) || "/"));
+new ResizeObserver(() => paintNav(location.hash.slice(1) || "/")).observe(nav);
 document.fonts?.ready.then(() => paintNav(location.hash.slice(1) || "/"));
 route();
 // fetch the other screens once this one is up, so the first visit to each is instant

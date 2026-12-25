@@ -46,7 +46,7 @@ main { padding-block: var(--s6) var(--s8); view-transition-name: main; }
 .nav { position: sticky; top: 0; z-index: 20; height: var(--nav-h); background: rgb(255 253 250 / .82); backdrop-filter: blur(16px) saturate(170%); view-transition-name: nav; }
 .nav::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, var(--cream), var(--gold) 40%, var(--coral)); }
 .nav .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; }
-.brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; }
+.brand { min-height: 2.75rem; display: flex; align-items: center; gap: .6rem; text-decoration: none; }
 .brand .mark { width: 2.5rem; } .brand .word { height: 1.05rem; width: auto; }
 .nav nav { position: relative; display: flex; gap: var(--s1); align-self: stretch; align-items: center; }
 .nav nav a { display: flex; align-items: center; gap: .45rem; padding: .5rem .95rem; border-radius: var(--pill); text-decoration: none; font-weight: 550; color: var(--ink-2); transition: color var(--fast); }
@@ -82,7 +82,7 @@ main { padding-block: var(--s6) var(--s8); view-transition-name: main; }
   background: var(--k) 0 0, var(--k) 100% 0, var(--k) 0 100%, var(--k) 100% 100%; background-size: 9px 9px; background-repeat: no-repeat;
   outline: 1.5px solid var(--anchor); outline-offset: -5px; }
 .sel[aria-current]::after, .sel[aria-selected=true]::after, .sel.is-sel::after, a.sel:hover::after, a.sel:focus-visible::after { opacity: 1; transform: none; }
-.sel:focus-visible { outline: none; }
+.sel:focus-visible { outline: none; } .sel:focus-visible::after { outline-width: 4px; }
 
 /* progress */
 .bar { height: .5rem; border-radius: var(--pill); background: #e9e2e6; overflow: hidden; }

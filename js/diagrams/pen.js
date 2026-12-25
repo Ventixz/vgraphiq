@@ -68,7 +68,9 @@ function live({ still }, opts) {
   const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return [p.x, p.y]; };
 
   if (!still) {
-    points.forEach((pt) => {
+    // a crowded diagram would mean dozens of tab stops, so only every fourth anchor takes focus there
+    const crowded = points.length > 12, stops = crowded ? points.filter((pt) => !pt.k && pt.ni % 4 === 0) : points;
+    stops.forEach((pt) => {
       pt.dot.setAttribute("tabindex", 0);
       pt.dot.setAttribute("role", "button");
       pt.dot.setAttribute("aria-label", pt.k ? `Direction handle of point ${pt.ni + 1}. Arrow keys move it.` : `Anchor point ${pt.ni + 1}. Arrow keys move it.`);
@@ -93,7 +95,7 @@ function live({ still }, opts) {
       if (!best) return;
       e.preventDefault(); ride.stop();
       drag = { ...best, id: e.pointerId }; svg.setPointerCapture(e.pointerId); svg.classList.add("grab");
-      best.pt.dot.focus({ preventScroll: true, focusVisible: false });
+      best.pt.dot.focus?.({ preventScroll: true, focusVisible: false });
     });
     svg.addEventListener("pointermove", (e) => { if (e.pointerId !== drag?.id) return; const [x, y] = at(e); movePoint(drag.pt, x + drag.dx, y + drag.dy, e.altKey); });
     const drop = (e) => { if (e.pointerId !== drag?.id) return; drag = null; svg.classList.remove("grab"); };

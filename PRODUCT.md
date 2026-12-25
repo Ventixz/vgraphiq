@@ -14,7 +14,7 @@ Delegated: plain HTML, CSS and ES modules with no build step, so it runs from an
 
 ## Users
 
-Students taking ICT-VG4 Software Applications and Multimedia Arts, preparing for TESDA Visual Graphic Design NC III. They practise on lab desktops with a mouse, and read on phones (assumed).
+Students taking ICT-VG4 Software Applications and Multimedia Arts, preparing for TESDA Visual Graphic Design NC III. They practice on lab desktops with a mouse, and read on phones (assumed).
 
 ## Product Purpose
 

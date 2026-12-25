@@ -4,6 +4,10 @@ A web app for learning vector graphics by doing. You read a short lesson, play a
 
 It runs in the browser with no install, no build step and no server. Progress stays on the device.
 
+**Live:** <https://ventixz.github.io/vgraphiq/> · **Design:** [Figma file](https://www.figma.com/design/n4Kc07HJSlt1NvuhrWkem9)
+
+![Twelve screens of the site](process/09-final-screens.jpg)
+
 ## What's inside
 
 | Module | Lessons | Drills |
@@ -51,7 +55,7 @@ To open a module that is still in preparation, give it `docs` and `lessons` in t
 
 ## What isn't connected
 
-There is no backend. Google sign-in, class leaderboards, notifications and sending files to an instructor are labelled in the app as not connected. The app never asks for a password.
+There is no backend. Google sign-in, class leaderboards, notifications and sending files to an instructor are labeled in the app as not connected. The app never asks for a password.
 
 ## License
 

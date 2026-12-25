@@ -51,12 +51,12 @@ main:has(.au) { padding: 0; }
 .db-grid { display: grid; gap: var(--s6); }
 .db-main, .db-side { display: contents; }
 .db-strip { order: 1; display: grid; gap: var(--s4) var(--s5); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
-.db-who { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
-.db-who-text { min-width: 0; }
+.db-who { flex-wrap: wrap; display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.db-who-text { min-width: 0; } .db-who .au-av { flex: none; }
 .db-name { font-weight: 800; font-size: var(--t-lg); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .db-xp { display: grid; gap: var(--s1); }
 .db-level { font-weight: 650; }
-.db-xp-num { font-size: var(--t-xl); font-weight: 800; color: var(--purple-deep); }
+.db-xp-num { line-height: 1.2; font-size: var(--t-xl); font-weight: 800; color: var(--purple-deep); }
 .db-xp .bar { margin-top: var(--s2); }
 .db-continue { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
 .db-continue { white-space: normal; text-align: left; }
@@ -66,7 +66,7 @@ main:has(.au) { padding: 0; }
 
 .db-progress { order: 3; }
 .db-rings { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin-top: var(--s3); }
-.db-ring-item { display: grid; justify-items: center; gap: var(--s1); text-align: center; }
+.db-ring-item { display: grid; justify-items: center; align-content: start; gap: var(--s1); text-align: center; }
 .db-ring-wrap { position: relative; width: min(7.5rem, 100%); aspect-ratio: 1; }
 .db-ring { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .db-ring-track { fill: none; stroke: var(--line); stroke-width: 12; }
@@ -197,9 +197,9 @@ main:has(.au) { padding: 0; }
   .db-grid { grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; gap: var(--s7); }
   .db-main, .db-side { display: flex; flex-direction: column; gap: var(--s6); min-width: 0; }
   .db-side { gap: var(--s6); }
-  .db-side .db-sec:first-child, .db-main > .panel { border-top: 0; padding-top: 0; }
+  .db-side .db-sec:first-child { border-top: 0; padding-top: 0; }
   .db-main > .db-sec:first-of-type { padding-top: var(--s5); }
-  .db-strip { grid-template-columns: auto minmax(10rem, 1fr); }
+  .db-strip { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
   .db-rings { gap: var(--s5); }
   .db-badges { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -210,7 +210,7 @@ main:has(.au) { padding: 0; }
   .au-word { width: 9rem; }
   .au-main { padding: var(--s5); }
   .st { gap: var(--s4); }
-  .st-nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 0; padding-bottom: 2px; margin-inline: calc(var(--s1) * -1); }
+  .st-nav { padding-right: 2rem; mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent); flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 0; padding-bottom: 2px; margin-inline: calc(var(--s1) * -1); }
   .st-nav::-webkit-scrollbar { display: none; }
   .st-link { padding: .5rem var(--s3); }
   .st-link span { font-size: .9375rem; }

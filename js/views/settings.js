@@ -26,6 +26,9 @@ const KEYS = [
   ["Redo", "Ctrl+Y or Shift+Command+Z"],
   ["Constrain a drag to 45 degrees", "Hold Shift"],
   ["Unlink handles so each one moves alone", "Hold Alt or Option"],
+  ["Move the pen without a mouse", "Arrow keys, add Shift for fine steps"],
+  ["Place a point, or close the path on the first one", "Enter"],
+  ["Pull the last point's handles with the arrow keys", "H to start and stop"],
 ];
 const FAQ = [
   ["How do I open a module?", "Go to Modules and choose a fundamental. Pen tool and Color harmony have lessons. Letter shaping and Typography are in preparation. Lessons open one at a time. Most run through four steps: learn, drill, transfer and self check."],
@@ -269,5 +272,5 @@ function helpPanel() {
           h("tbody", null, KEYS.map(([a, k]) => h("tr", null, h("td", null, a), h("td", null, k))))))),
     h("section", { class: "st-group st-about", "aria-labelledby": "st-h-about" },
       h("h2", { id: "st-h-about" }, "About VGRAPHIQ"),
-      h("p", null, "VGRAPHIQ trains four visual design fundamentals for the TESDA Visual Graphic Design NC III course: pen tool tracing, color harmony, letter shaping and typography. Practise in the browser, then prove each skill in real design software, because the drill is only the first layer.")));
+      h("p", null, "VGRAPHIQ trains four visual design fundamentals for the TESDA Visual Graphic Design NC III course: pen tool tracing, color harmony, letter shaping and typography. Practice in the browser, then prove each skill in real design software, because the drill is only the first layer.")));
 }

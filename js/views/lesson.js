@@ -86,7 +86,7 @@ export default function lessonView(params) {
     sync(`/m/${m.id}/${l.id}/read/${i + 1}`);
 
     const view = h("div", { class: "lp-view" });
-    const count = h("p", { class: "lp-count num" });
+    const count = h("p", { class: "lp-count num", "aria-live": "polite" });
     const dots = h("div", { class: "lp-dots", role: "group", "aria-label": "Slides" },
       slides.map((sl, k) => h("button", {
         class: "lp-dot", type: "button", "aria-label": `Slide ${k + 1}: ${sl.title}`,
@@ -117,15 +117,15 @@ export default function lessonView(params) {
     function paint() {
       prev.disabled = i === 0;
       next.replaceChildren(i === last ? finishLabel : "Next", icon("right"));
-      count.textContent = `${i + 1} of ${slides.length}`;
-      [...dots.children].forEach((d, k) => (k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current")));
+      count.replaceChildren(`${i + 1} of ${slides.length}`, h("span", { class: "sr" }, `: ${slides[i].heading || slides[i].title}`));
+      [...dots.children].forEach((d, k) => { d.tabIndex = k === i ? 0 : -1; k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"); });
     }
 
     /** Move to slide `to`. dir is +1 for forward, -1 back. Keyboard and dots pass anim false. */
     function goTo(to, dir, { anim = true, outgoing = true } = {}) {
       if (to === i || to < 0 || to > last) return;
       i = to;
-      const prevEl = cur;
+      const prevEl = cur, had = document.activeElement;
       // a slide still leaving is dropped at once
       for (const el of view.querySelectorAll(".is-leaving")) {
         el.getAnimations().forEach((a) => a.cancel());
@@ -157,7 +157,8 @@ export default function lessonView(params) {
           [{ opacity: 0, transform: `translateX(${24 * dir}px)` }, { opacity: 1, transform: "translateX(0)" }],
           { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)" });
       }
-      cur.querySelector("h2").focus({ preventScroll: true });
+      // Next and Previous keep focus so they can be pressed again; anything that vanished hands focus to the new slide
+      if (!had?.isConnected || had === document.body || had.disabled || dots.contains(had)) cur.querySelector("h2").focus({ preventScroll: true });
     }
 
     function advance() {
@@ -313,7 +314,7 @@ export default function lessonView(params) {
         h("p", { class: "muted small" }, "or"),
         h("label", { class: "lp-drop" }, input, icon("upload"), h("span", null, saved ? "Choose a different file" : "Choose a file")));
       box.replaceChildren(
-        h("h2", { tabindex: -1 }, st.name),
+        h("h2", { tabindex: -1 }, "Transfer challenge"),
         h("div", { class: "lp-prose" }, blocks(st.blocks)),
         st.file ? h("p", null, h("a", { class: "btn", href: st.file, download: "" }, icon("download"), "Download practice file")) : null,
         st.saveAs ? h("p", null, "Save your file as ", h("strong", null, st.saveAs), ".") : null,
@@ -396,8 +397,7 @@ export default function lessonView(params) {
           h("div", { class: "lp-copy" },
             h("h2", { tabindex: -1 }, q.q),
             h("div", { class: "lp-options", role: "group", "aria-label": "Answers" }, opts))),
-        feedback,
-        h("div", { class: "row" }, nextBtn));
+        h("div", { class: fig ? "stack" : "stack lp-narrow" }, feedback, h("div", { class: "row" }, nextBtn)));
       box.querySelector("h2").focus({ preventScroll: true });
     }
 

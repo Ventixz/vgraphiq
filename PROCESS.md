@@ -61,7 +61,7 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 
 ![Final phone screens](process/10-final-phone.jpg)
 
-**Checks:** all ten levels traced with real pointer events on desktop, three on a phone viewport. A scripted walk goes from a blank browser through register, eight slides, five levels, file, self check, unlock, dashboard, reload, log out and erase.
+**Checks:** all ten levels traced with real pointer events on desktop, three on a phone viewport. 26 unit tests cover scoring, color maths and saved progress. A scripted walk goes from a blank browser through register, eight slides, five levels, file, self check, unlock, dashboard, reload, log out and erase.
 **Speed:** the first visit to a lesson took 830 ms on a local server because its files loaded in a chain of four. Screens are now fetched in the background after the first paint, and the same visit takes under 100 ms.
 
 ## Takeaways

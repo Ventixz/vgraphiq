@@ -9,7 +9,7 @@ main:has(.bz) { padding: 0; }
 a.bz-lv:hover { background: #ece5e0; }
 .bz-lv.got { color: var(--purple-deep); background: #efe4ee; }
 .bz-lv[aria-current] { background: var(--ink); color: #fff; }
-span.bz-lv { color: #857a80; }
+span.bz-lv { color: #74696f; }
 .bz-body { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr) 6rem; gap: var(--s4); padding-inline: var(--s5); min-height: 0; }
 .bz-side { align-self: center; display: grid; gap: var(--s4); }
 .bz-tipbox { display: grid; gap: var(--s2); padding: var(--s4); border: 2px dashed #b9aeb3; border-radius: var(--r2); font-weight: 600; line-height: 1.45; }
