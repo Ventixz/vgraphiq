@@ -85,7 +85,7 @@ test("a shared computer keeps people apart", async () => {
   const [a, b] = await Promise.all([person("Ana"), person("Ben")]), p = await device();
   await login(p, a); await inside(p); await readDoc(p, "glance"); await p.go("dashboard"); await savedNote(p);
   await p.go("settings/privacy"); await p.btn("Log out").click(); await p.at(/#\/login/);
-  assert.equal((await stored(p)).includes("Ana"), false, "nothing of Ana stays behind");
+  assert.equal((await stored(p)).includes(a.me), false, "nothing of Ana stays behind");
   await login(p, b); await inside(p); await p.go("dashboard");
   assert.equal(await p.locator(".db-xp-num").innerText(), "0"); assert.equal(await p.locator(".db-name").innerText(), "Ben");
   // another tab logs in as someone else
@@ -142,7 +142,7 @@ test("two-factor from setup to login to off", async () => {
   await p.getByLabel("6-digit code").fill(totp(secret)); await p.btn("Turn on").click(); await p.getByText("On since").waitFor();
   await p.btn("Log out").click(); await p.at(/#\/login/);
   await login(p, a); await p.at(/#\/code/); await p.shot("d-code");
-  await p.goto(APP + "#/dashboard"); await p.at(/#\/code/); assert.equal((await stored(p)).includes("Mira"), false);
+  await p.goto(APP + "#/dashboard"); await p.at(/#\/code/); assert.equal((await stored(p)).includes(`vgraphiqlive:${a.me}`), false, "no record is opened before the code");
   await p.reload(); await p.at(/#\/code/);
   await p.getByLabel("6-digit code").fill(totp(secret, Date.now() + 30000)); await p.btn("Continue").click(); await inside(p);
 });
@@ -193,9 +193,9 @@ test("profile photo, privacy, erase and delete", async () => {
   assert.equal(ok(await a.from("profiles").select("show_personal").single()).show_personal, true);
   await readDoc(p, "glance"); await p.go("settings/privacy"); await p.btn("Erase all progress").click(); await p.btn("Erase").click(); await p.at(/#\/dashboard/); await p.waitForTimeout(500);
   assert.deepEqual(ok(await a.rpc("sync_progress")).done, {});
-  await p.go("settings/privacy"); await p.btn("Delete account").click(); await p.getByLabel("Your email").fill("wrong@example.com"); await p.btn("Delete my account").click(); await p.getByText("isn't the email").waitFor(); await p.shot("d-delete");
-  await p.getByLabel("Your email").fill(a.email); await p.btn("Delete my account").click(); await p.at(/#\/login/); await p.getByText("was deleted").waitFor();
-  assert.equal((await stored(p)).includes("Del\""), false);
+  await p.go("settings/privacy"); await p.btn("Delete account").click(); const mail = p.getByLabel("Your email", { exact: true }); await mail.fill("wrong@example.com"); await p.btn("Delete my account").click(); await p.getByText("isn't the email").waitFor(); await p.shot("d-delete");
+  await mail.fill(a.email); await p.btn("Delete my account").click(); await p.at(/#\/login/); await p.getByText("was deleted").waitFor();
+  assert.equal((await stored(p)).includes(a.me), false);
   await login(p, a); await p.getByText("don't match an account").waitFor();
 });
 

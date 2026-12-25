@@ -52,13 +52,15 @@ function noteTitle(key) {
 }
 
 export default function dashboard() {
+  const line = savedLine();
   const el = h("div", { class: "wrap db" },
-    h("header", { class: "db-head" }, h("h1", null, "Dashboard"), savedLine()),
+    h("header", { class: "db-head" }, h("h1", null, "Dashboard"), line),
     guestOffer(),
     h("div", { class: "db-grid" },
       h("div", { class: "db-main" }, strip(), progress(), proficiencySection(), badgeSection()),
       h("div", { class: "db-side" }, streakSection(), tasks(), leaderboard(), notes())));
   el.title = "Dashboard";
+  el.cleanup = () => line.stop?.();
   return el;
 }
 
@@ -66,8 +68,9 @@ const SAVED = { saved: "Saved to your account.", saving: "Saving to your account
 function savedLine() {
   if (isGuest()) return h("p", { class: "muted" }, "You're a guest, so this stays in this browser. ", h("a", { href: "#/register" }, "Create an account"), " to keep it.");
   const p = h("p", { class: "muted", role: "status" }, SAVED[saved()]);
-  const on = () => { if (p.isConnected) p.textContent = SAVED[saved()]; else sync.removeEventListener("status", on); };
-  requestAnimationFrame(() => { sync.addEventListener("status", on); on(); });
+  const on = () => { p.textContent = SAVED[saved()]; };
+  sync.addEventListener("status", on);
+  p.stop = () => sync.removeEventListener("status", on);
   return p;
 }
 

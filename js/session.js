@@ -12,6 +12,7 @@ export const isGuest = () => !!get().user?.guest;
 export const knownBrowser = () => !!localStorage.getItem(SEEN);
 
 let notice = "";
+export const hasNotice = () => !!notice;
 /** A message for the login screen, shown once. */
 export const takeNotice = () => { const n = notice; notice = ""; return n; };
 
@@ -49,7 +50,7 @@ async function fromLink() {
   if (code) {
     const { data, error } = await db.auth.exchangeCodeForSession(code);
     if (!error) { if (data.redirectType === "recovery") sessionStorage.setItem(RESET, "1"); return; }
-    notice = offline(error) ? explain(error) : "Your email is confirmed if the link was new. Log in to continue. Resetting a password? Open that link in the browser you asked from.";
+    notice = offline(error) ? explain(error) : "Log in to continue. If you were resetting your password, open the link in the browser you asked from.";
   } else if (message) notice = "Link accepted. If you are changing your email, open the link in your other inbox too.";
   else notice = "That link has expired or was already used. Log in, or ask for a new one.";
 }

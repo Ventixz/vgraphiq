@@ -183,7 +183,7 @@ main:has(.au) { padding: 0; }
 [aria-busy=true].btn, [aria-busy=true].au-gbtn { opacity: .6; cursor: progress; }
 .st-qr { width: 11.25rem; height: 11.25rem; padding: var(--s2); border-radius: var(--r2); background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
 .st-key { overflow-wrap: anywhere; letter-spacing: .04em; user-select: all; }
-.st-form > .err:empty { display: none; }
+:is(.st-form, .au-form) > .err:empty { display: none; }
 .st-news { display: grid; padding: 0; list-style: none; }
 .st-news a { display: flex; align-items: center; gap: var(--s3); min-height: 3.25rem; padding: var(--s2) 0; text-decoration: none; }
 .st-news li + li { border-top: 1px solid var(--line); }

@@ -3,7 +3,7 @@
 import { h, icon, calm } from "./ui.js";
 import { get } from "./store.js";
 import { configured, explain } from "./cloud.js";
-import { boot, needsCode, needsPassword, isGuest, knownBrowser, remember } from "./session.js";
+import { boot, needsCode, needsPassword, isGuest, knownBrowser, hasNotice, remember } from "./session.js";
 import { announce, watchBadges } from "./notices.js";
 import { mark, wordmark } from "./logo.js";
 
@@ -58,9 +58,10 @@ function gate(path) {
   if (needsCode()) return only("/code");
   if (needsPassword()) return only("/reset");
   const door = /^\/(login|register|forgot|code|reset)$/.test(path);
+  if (!get().user && hasNotice() && path === "/register") return "#/login";
   if (!get().user && (!door || /code|reset/.test(path))) {
     if (!door) remember(location.hash);
-    return knownBrowser() ? "#/login" : "#/register";
+    return knownBrowser() || hasNotice() ? "#/login" : "#/register";
   }
   return get().user && door && !(isGuest() && !/code|reset/.test(path)) ? "#/" : null;
 }
