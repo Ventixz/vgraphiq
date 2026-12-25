@@ -1,1 +1,4 @@
+* text=auto eol=lf
+*.jpg binary
+*.woff2 binary
 js/vendor/** -diff linguist-vendored
