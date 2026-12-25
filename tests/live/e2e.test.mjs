@@ -22,7 +22,8 @@ async function device(opts = {}) {
   p.go = async (hash) => { await p.goto(APP + "#/" + hash); await p.waitForTimeout(500); };
   p.at = (re) => p.waitForURL(re);
   p.shot = async (name, full = true) => { await p.waitForTimeout(500); await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); };
-  p.btn = (name, exact = true) => p.getByRole("button", { name, exact });
+  p.btn = (name, exact = true) => p.locator("#main").getByRole("button", { name, exact });
+  p.out = () => p.locator(".nav-out").click();
   return p;
 }
 async function login(p, who, password = who.password) {
@@ -84,12 +85,12 @@ test("a link opened in another browser says what to do", async () => {
 test("a shared computer keeps people apart", async () => {
   const [a, b] = await Promise.all([person("Ana"), person("Ben")]), p = await device();
   await login(p, a); await inside(p); await readDoc(p, "glance"); await p.go("dashboard"); await savedNote(p);
-  await p.go("settings/privacy"); await p.btn("Log out").click(); await p.at(/#\/login/);
+  await p.out(); await p.at(/#\/login/);
   assert.equal((await stored(p)).includes(a.me), false, "nothing of Ana stays behind");
   await login(p, b); await inside(p); await p.go("dashboard");
   assert.equal(await p.locator(".db-xp-num").innerText(), "0"); assert.equal(await p.locator(".db-name").innerText(), "Ben");
   // another tab logs in as someone else
-  const tab = await p.context().newPage(); await tab.goto(APP + "#/settings/privacy"); await tab.getByRole("button", { name: "Log out" }).click(); await tab.waitForURL(/#\/login/);
+  const tab = await p.context().newPage(); await tab.goto(APP + "#/settings/privacy"); await tab.locator(".nav-out").click(); await tab.waitForURL(/#\/login/);
   await p.at(/#\/login/);
 });
 
@@ -201,7 +202,7 @@ test("offline work waits, then arrives", async () => {
   await p.context().setOffline(true);
   await p.locator("main .btn.primary").first().click(); await p.evaluate(() => { location.hash = "#/dashboard"; });
   await p.getByText("Not saved to your account yet").waitFor(); await p.shot("d-offline");
-  await p.evaluate(() => { location.hash = "#/settings/privacy"; }); await p.btn("Log out").click(); await p.getByText("would be lost").waitFor(); await p.btn("Stay").click();
+  await p.out(); await p.at(/settings\/privacy/); await p.getByText("Log out from here").waitFor(); await p.btn("Log out").click(); await p.getByText("would be lost").waitFor(); await p.btn("Stay").click();
   await p.context().setOffline(false); await p.evaluate(() => { location.hash = "#/dashboard"; }); await savedNote(p);
   assert.deepEqual(Object.keys(ok(await a.rpc("sync_progress")).done), ["pen/about/glance"]);
 });
@@ -219,6 +220,15 @@ test("profile photo, privacy, erase and delete", async () => {
   await mail.fill(a.email); await p.btn("Delete my account").click(); await p.at(/#\/login/); await p.getByText("was deleted").waitFor();
   assert.equal((await stored(p)).includes(a.me), false);
   await login(p, a); await p.getByText("don't match an account").waitFor();
+});
+
+test("choosing a module plays its emblem and lands on the module, or skips on a click", async () => {
+  const p = await device(), a = await person("Nib"), act = p.locator(".mi"); await login(p, a); await inside(p);
+  for (const id of ["pen", "color", "letter", "type"]) {
+    await p.go("modules"); await p.locator(`a[href="#/m/${id}"]`).click(); await act.waitFor();
+    if (id === "color") await p.mouse.click(5, 400);
+    await act.waitFor({ state: "detached", timeout: 4000 }); await p.at(new RegExp(`#/m/${id}$`)); await p.locator(".md-tile .m-art").waitFor();
+  }
 });
 
 test("phone screens fit, and the browser reported no errors", async () => {

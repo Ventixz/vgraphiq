@@ -51,6 +51,11 @@ main { padding-block: var(--s6) var(--s8); view-transition-name: main; }
 .nav nav { position: relative; display: flex; gap: var(--s1); align-self: stretch; align-items: center; }
 .nav nav a { display: flex; align-items: center; gap: .45rem; padding: .5rem .95rem; border-radius: var(--pill); text-decoration: none; font-weight: 550; color: var(--ink-2); transition: color var(--fast); }
 .nav nav a .icon { display: none; }
+.nav nav { margin-left: auto; }
+.nav-out { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; margin-left: var(--s4); padding: 0 1rem; border: 0; border-radius: var(--pill); background: none; box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-weight: 650; color: var(--ink); white-space: nowrap; cursor: pointer; transition: box-shadow var(--fast), transform var(--fast); }
+.nav-out:hover { box-shadow: inset 0 0 0 1px #d9c4b8; }
+.nav-out:active { transform: scale(.97); }
+.nav-out .icon { width: 1.05rem; height: 1.05rem; }
 .nav nav a:hover { color: var(--ink); }
 .nav nav a[aria-current] { color: var(--ink); font-weight: 750; }
 .nav .ind { position: absolute; left: 0; bottom: 0; height: 4px; width: 100px; border-radius: 4px 4px 0 0; background: var(--coral); transform-origin: 0 50%; transition: transform var(--slow) var(--out), opacity var(--base); z-index: 1; }
@@ -125,6 +130,7 @@ textarea.input { min-height: 9rem; resize: vertical; line-height: 1.6; }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; transform: translateY(10px); } }
 
+@media (max-width: 52rem) { .nav nav a { padding-inline: .6rem; } .nav-out { margin-left: var(--s2); padding-inline: .8rem; } }
 @media (max-width: 44rem) {
   :root { --t-3xl: 2.125rem; --t-2xl: 1.625rem; --t-xl: 1.3125rem; --nav-h: 3.5rem; }
   body { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
