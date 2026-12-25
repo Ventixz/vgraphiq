@@ -41,7 +41,7 @@ jobs:
       - name: Set up the app and a browser
         run: |
           node tools/configure.mjs "$SB_URL" "$SB_KEY"
-          npm i --no-save --no-audit --no-fund playwright@1.57.0
+          npm i --no-save --no-audit --no-fund playwright@1.66.1
           npx playwright install --with-deps --only-shell chromium
           python3 tools/serve.py & sleep 1
           curl -fsS http://127.0.0.1:4173/vgraphiq/ | grep -o "connect-src[^;]*"
