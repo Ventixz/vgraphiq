@@ -1,10 +1,12 @@
 // #/m/:module/:lesson/:step/:n. One lesson, one step at a time, all inside one sheet.
-import { h, s, icon, rich, clamp, calm, spring } from "../ui.js";
+import { h, s, icon, rich, clamp, calm, spring, toast, busy } from "../ui.js";
 import { blocks } from "../blocks.js";
 import { diagram } from "../diagrams/index.js";
 import { MODULES, findModule } from "../content/index.js";
 import { LEVELS } from "../games/levels.js";
 import { get, set, complete, xp, isDone, lessonProgress, lessonState } from "../store.js";
+import { explain } from "../cloud.js";
+import { isGuest, handIn, takeBack, download } from "../session.js";
 
 const keyOf = (m, l, st) => `${m.id}/${l.id}/${st.id}`;
 const lk = (m, l) => `${m.id}/${l.id}`;
@@ -19,6 +21,7 @@ const resolve = (p) => {
 /** Rewrite the address bar without a hashchange, so the router does not redraw. */
 const sync = (path) => { if (location.hash !== "#" + path) history.replaceState(null, "", "#" + path); };
 const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+const MAX_FILE = 20 * 1048576; // the bucket has the same limit
 const acceptedExts = (accept) => (accept || "").split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.startsWith("."));
 
 export default function lessonView(params) {
@@ -280,22 +283,36 @@ export default function lessonView(params) {
 
   // ---- transfer: practice file in, no upload ---------------------------------
 
+  const whoSees = () => isGuest() ? "Only a note of the name is kept, in this browser. Create an account to hand in files."
+    : get().user.inClass ? `Your instructor in ${get().user.className || "your class"} can open this file.`
+      : "Saved to your account. Join a class from the Dashboard so your instructor can open it.";
+
   function transferStep(m, l, st) {
     const k = lk(m, l);
     const box = h("div", { class: "lp-transfer lp-narrow stack" });
     const err = h("p", { class: "err", "aria-live": "polite" });
 
-    // Choosing and dropping share one path: same extension check, and a file is only noted, never uploaded
-    function take(f) {
-      if (!f) return;
+    // Choosing and dropping share one path. An account uploads the file; a guest only gets a note of its name
+    let sending = false;
+    async function take(f) {
+      if (!f || sending) return;
       const exts = acceptedExts(st.accept);
       if (exts.length && !exts.some((x) => f.name.toLowerCase().endsWith(x))) {
         err.textContent = `That file type isn't accepted here. Use ${exts.join(", ")}.`;
         return;
       }
+      if (!f.size || f.size > MAX_FILE) { err.textContent = f.size ? "That file is over 20 MB. Export a smaller one." : "That file is empty."; return; }
       err.textContent = "";
-      set((s2) => { s2.files[k] = { name: f.name, size: f.size, at: Date.now() }; });
-      paint(true);
+      if (isGuest()) set((s2) => { s2.files[k] = { name: f.name, size: f.size, at: Date.now() }; });
+      else {
+        sending = true;
+        const zone = box.querySelector(".lp-dropzone");
+        zone.setAttribute("aria-busy", "true");
+        zone.querySelector(".lp-drop-text").textContent = `Uploading ${f.name}...`;
+        try { await handIn(k, f); } catch (e) { sending = false; paint(false); box.querySelector(".lp-file .err").textContent = explain(e); return; }
+        sending = false;
+      }
+      if (box.isConnected) paint(true);
     }
 
     function paint(focus) {
@@ -323,12 +340,18 @@ export default function lessonView(params) {
           err,
           saved
             ? h("div", { class: "lp-saved stack" },
-                h("p", { tabindex: -1, class: "lp-saved-name" }, h("strong", null, saved.name), ` (${fmtSize(saved.size)}) `, h("span", { class: "tag" }, "Submitted (demo)")),
-                h("p", { class: "muted small" }, "Your instructor hasn't received this file, because VGRAPHIQ can't send files yet. Hand it in the usual way."),
-                h("div", null, h("button", {
-                  class: "btn quiet sm", type: "button",
-                  onclick: () => { set((s2) => { delete s2.files[k]; }); paint(true); },
-                }, icon("trash"), "Remove")))
+                h("p", { tabindex: -1, class: "lp-saved-name" }, h("strong", null, saved.name), ` (${fmtSize(saved.size)}) `, isGuest() ? null : h("span", { class: "tag good" }, saved.feedback ? "Reviewed" : "Handed in")),
+                saved.feedback ? h("p", { class: "lp-feedback-note" }, h("strong", null, "From your instructor: "), saved.feedback) : null,
+                h("p", { class: "muted small" }, whoSees()),
+                h("div", { class: "row" },
+                  saved.path ? h("button", { class: "btn sm", type: "button", onclick: (e) => busy(e.currentTarget, () => download(saved.path, saved.name), (x) => toast(explain(x), "info")) }, icon("download"), "Download") : null,
+                  h("button", {
+                    class: "btn quiet sm", type: "button",
+                    onclick: (e) => {
+                      if (isGuest()) { set((s2) => { delete s2.files[k]; }); return paint(true); }
+                      busy(e.currentTarget, async () => { await takeBack(k); paint(true); }, (x) => toast(explain(x), "info"));
+                    },
+                  }, icon("trash"), "Remove")))
             : h("p", { class: "muted small" }, "No file chosen yet.")),
         h("div", { class: "row" },
           h("button", {
@@ -435,12 +458,12 @@ export default function lessonView(params) {
     return h("div", null, box, live);
   }
 
-  // ---- reflect: notes that autosave on this device ---------------------------
+  // ---- reflect: notes that save themselves ------------------------------------
 
   function reflectStep(m, l, st) {
     const k = lk(m, l);
     const saved = get().notes[k] || "";
-    const status = h("p", { class: "small muted", "aria-live": "polite" }, saved ? "Saved on this device" : "");
+    const status = h("p", { class: "small muted", "aria-live": "polite" }, saved ? "Saved" : "");
     const ta = h("textarea", { class: "input", id: "lp-notes", rows: 6, "aria-labelledby": "lp-q", value: saved });
     let timer = 0;
     const write = () => set((s2) => { s2.notes[k] = ta.value; });
@@ -458,7 +481,7 @@ export default function lessonView(params) {
     on(ta, "input", () => {
       clearTimeout(timer);
       status.textContent = "Saving...";
-      timer = setTimeout(() => { timer = 0; write(); status.textContent = "Saved on this device"; }, 400);
+      timer = setTimeout(() => { timer = 0; write(); status.textContent = "Saved"; }, 400);
       gate();
     });
     later(() => { if (timer) { clearTimeout(timer); timer = 0; write(); } });
@@ -488,7 +511,7 @@ export default function lessonView(params) {
     const nm = nextModule(m);
     return h("section", { class: "lp-done stack" },
       h("h2", { tabindex: -1 }, "Reflection saved"),
-      h("p", { class: "muted" }, "Your notes stay on this device."),
+      h("p", { class: "muted" }, "Your notes are saved. Find them on the Dashboard."),
       h("div", { class: "row" },
         h("a", { class: "btn", href: "#/dashboard" }, icon("chart"), "Dashboard"),
         nm

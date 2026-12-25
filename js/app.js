@@ -2,11 +2,14 @@
 // Optional on the element: .title, .bare (hide nav), .cleanup(), .update(params) -> true when it handled the change itself.
 import { h, icon, calm } from "./ui.js";
 import { get } from "./store.js";
+import { configured, explain } from "./cloud.js";
+import { boot, needsCode, needsPassword, isGuest, knownBrowser, remember } from "./session.js";
+import { announce, watchBadges } from "./notices.js";
 import { mark, wordmark } from "./logo.js";
 
 const ROUTES = [
   [/^\/?$/, () => import("./views/home.js"), []],
-  [/^\/(login|register)$/, () => import("./views/auth.js"), ["tab"]],
+  [/^\/(login|register|forgot|code|reset)$/, () => import("./views/auth.js"), ["tab"]],
   [/^\/modules$/, () => import("./views/modules.js"), []],
   [/^\/m\/([\w-]+)$/, () => import("./views/module.js"), ["module"]],
   [/^\/m\/([\w-]+)\/about\/([\w-]+)$/, () => import("./views/about.js"), ["module", "doc"]],
@@ -15,9 +18,10 @@ const ROUTES = [
   [/^\/play\/color-match$/, () => import("./games/color-match.js"), []],
   [/^\/play\/harmony$/, () => import("./games/harmony.js"), []],
   [/^\/dashboard$/, () => import("./views/dashboard.js"), []],
+  [/^\/class(?:\/([\w-]+))?$/, () => import("./views/classroom.js"), ["id"]],
   [/^\/settings(?:\/([\w-]+))?$/, () => import("./views/settings.js"), ["tab"]],
 ];
-const LINKS = [["#/", "Home", "home", /^\/?$/], ["#/modules", "Modules", "modules", /^\/(modules|m\/|play)/], ["#/dashboard", "Dashboard", "chart", /^\/dashboard/], ["#/settings", "Settings", "gear", /^\/settings/]];
+const LINKS = [["#/", "Home", "home", /^\/?$/], ["#/modules", "Modules", "modules", /^\/(modules|m\/|play)/], ["#/dashboard", "Dashboard", "chart", /^\/(dashboard|class)/], ["#/settings", "Settings", "gear", /^\/settings/]];
 
 const main = document.getElementById("main"), nav = document.getElementById("nav");
 let view = null, viewLoad = null, token = 0;
@@ -48,14 +52,25 @@ const broken = () => {
   return el;
 };
 
+/** Where this person has to go first, or nothing. */
+function gate(path) {
+  const only = (to) => (path === to ? null : "#" + to);
+  if (needsCode()) return only("/code");
+  if (needsPassword()) return only("/reset");
+  const door = /^\/(login|register|forgot|code|reset)$/.test(path);
+  if (!get().user && (!door || /code|reset/.test(path))) {
+    if (!door) remember(location.hash);
+    return knownBrowser() ? "#/login" : "#/register";
+  }
+  return get().user && door && !(isGuest() && !/code|reset/.test(path)) ? "#/" : null;
+}
+
 async function route() {
   const mine = ++token;
   let path = location.hash.slice(1) || "/";
   try { path = decodeURI(path); } catch { /* malformed escape: no route matches, so the not-found view shows */ }
-  if (!get().user && !/^\/(login|register)$/.test(path)) {
-    sessionStorage.setItem("vgraphiq:next", location.hash);
-    return location.replace(get().prefs.lastUser ? "#/login" : "#/register");
-  }
+  const door = gate(path);
+  if (door) return location.replace(door);
   const hit = ROUTES.map(([re, load, names]) => [re.exec(path), load, names]).find(([m]) => m);
   const params = hit ? Object.fromEntries(hit[2].map((n, i) => [n, hit[0][i + 1]])) : {};
   if (hit && hit[1] === viewLoad && view?.update?.(params)) { document.title = `${view.title} | VGRAPHIQ`; return; }
@@ -87,9 +102,21 @@ async function route() {
 }
 
 document.querySelector("[data-skip]").addEventListener("click", (e) => { e.preventDefault(); main.focus(); });
-addEventListener("hashchange", route);
 new ResizeObserver(() => paintNav(location.hash.slice(1) || "/")).observe(nav);
 document.fonts?.ready.then(() => paintNav(location.hash.slice(1) || "/"));
-route();
+async function begin() {
+  if (!configured) return main.replaceChildren(h("div", { class: "wrap stack" }, h("h1", null, "VGRAPHIQ isn't connected yet"), h("p", { class: "muted" }, "This copy has no database address. See docs/PRODUCTION.md, then run tools/configure.mjs.")));
+  const wait = setTimeout(() => main.replaceChildren(h("p", { class: "wrap muted", role: "status" }, "Loading your progress...")), 600);
+  try { await boot(); } catch (e) {
+    clearTimeout(wait);
+    return main.replaceChildren(h("div", { class: "wrap stack" }, h("h1", null, "VGRAPHIQ can't load your account"), h("p", { class: "muted" }, explain(e)), h("button", { class: "btn primary", onclick: () => location.reload() }, "Try again")));
+  }
+  clearTimeout(wait);
+  addEventListener("hashchange", route);
+  watchBadges();
+  await route();
+  announce().catch(() => {});
+}
+begin();
 // fetch the other screens once this one is up, so the first visit to each is instant
 setTimeout(() => ROUTES.forEach(([, load]) => load().catch(() => {})), 800);

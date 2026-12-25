@@ -1,33 +1,30 @@
 // Settings: one view, five panels. Switching tabs swaps the panel and moves one indicator; the route never remounts.
-import { h, icon, toast } from "../ui.js";
-import { get, set, wipe } from "../store.js";
+import { h, icon, toast, busy, load } from "../ui.js";
+import { get } from "../store.js";
+import { db, ask, explain, HOME } from "../cloud.js";
+import { saveUser } from "../sync.js";
+import { isGuest, logOut, eraseProgress, deleteAccount } from "../session.js";
+import { notices } from "../notices.js";
 import { avatar, avatarIndex, avatarStyle, AVATAR_NAMES, nameError, emailError, fieldBox, submitChecks, formActions } from "./auth.js";
 import { securitySection, privacyPrefs } from "./security.js";
 
+const oops = (e) => toast(explain(e), "info");
 const ROLES = ["Student", "Instructor", "Public"];
 const TABS = [
   ["account", "Account", "user", "Manage your basic account information."],
-  ["profile", "Profile", "id", "Choose how your profile looks on this device."],
-  ["notifications", "Notifications", "bell", "Manage your learning and account updates."],
+  ["profile", "Profile", "id", "Choose how your profile looks to your class."],
+  ["notifications", "Notifications", "bell", "Choose what VGRAPHIQ tells you about."],
   ["privacy", "Privacy & security", "shield", "Manage your account privacy and security preferences."],
   ["help", "Help & support", "help", "Answers, shortcuts, and what VGRAPHIQ is."],
 ];
 const NOTIFY = [
-  ["Learning updates", "Stay informed about your learning program and new content.", [
-    ["modules", "Module updates", "Get notified when new modules, lessons, or activities are available.", "modules"],
-    ["quiz", "Quiz results", "Receive notifications about your quiz scores and feedback.", "clipboard"],
-    ["rewards", "XP and badge rewards", "Get notified when you earn XP or unlock badges.", "star"]]],
+  ["Learning updates", "Stay informed about your work and what you earn.", [
+    ["feedback", "Instructor feedback", "Know when your instructor comments on a file you handed in.", "clipboard"],
+    ["rewards", "XP and badge rewards", "See a message when you unlock a badge.", "star"]]],
   ["Gamification", "Keep track of your progress and stay motivated.", [
-    ["reminders", "Learning reminders", "Get reminders for upcoming modules, deadlines, and learning goals.", "calendar"]]],
+    ["reminders", "Learning reminders", "Get a reminder when a practice run is about to end.", "calendar"]]],
   ["Account and security", "Protect your account and keep your information safe.", [
-    ["security", "Security alerts", "Get notified about unusual login attempts or account activity.", "shield"]]],
-];
-const SAMPLE_NOTES = [
-  ["modules", "a new color lesson is open", "modules"],
-  ["quiz", "you got 3 of 3 on a self check", "clipboard"],
-  ["rewards", "you earned the First path badge", "star"],
-  ["reminders", "time for today's practice", "calendar"],
-  ["security", "new sign-in on Chrome, Android", "shield"],
+    ["security", "Security alerts", "Know when your account signs in on another device.", "shield"]]],
 ];
 const KEYS = [
   ["Undo", "Ctrl+Z or Command+Z"],
@@ -41,7 +38,9 @@ const KEYS = [
 const FAQ = [
   ["How do I open a module?", "Go to Modules and choose a fundamental. Pen tool and Color harmony have lessons. Letter shaping and Typography are in preparation. Lessons open one at a time. Most run through four steps: learn, drill, transfer and self check."],
   ["How do I earn XP and badges?", "XP comes from finishing steps: Learn 40, Drill 60, Transfer 50, Self check 40 and Reflection 20. Each About document adds 10, and every 10 Bézier points adds 1 XP. Color Match and Harmony earn the Drill XP when you finish them, and their scores count toward badges. The Dashboard lists all eight badges and how to earn each."],
-  ["How do I reset my progress?", "Go to Privacy & security and choose Erase all progress. This removes your progress and profile from this browser and cannot be undone. Use Download my data first if you want a copy."],
+  ["How do I reset my progress?", "Go to Privacy & security and choose Erase all progress. This removes your progress and the files you handed in, on every device, and cannot be undone. Use Download my data first if you want a copy."],
+  ["How do I join a class?", "Get the class code from your instructor, open the Dashboard and choose Join or teach a class. You can be in one class at a time. Your instructor sees your progress and the files you hand in."],
+  ["What if I lose my phone and two-factor is on?", "Add the key you wrote down during setup to a new authenticator app. It gives the same codes. Without the key, ask your administrator to reset it."],
   ["Why is a lesson locked?", "Lessons in a module open in order. Finish every step of the lesson before to unlock the next one. Modules themselves are never locked."],
 ];
 
@@ -101,21 +100,20 @@ const PANELS = { profile: profilePanel, notifications: notifyPanel, privacy: pri
 
 function accountPanel() {
   const u = get().user;
+  const roleOf = () => (ROLES.includes(get().user.role) ? get().user.role : "Student");
   const name = fieldBox("st-name", "Full name", nameError, { autocomplete: "name", value: u.name });
-  const email = fieldBox("st-email", "Email address", emailError, { type: "email", autocomplete: "email", value: u.email || "" });
-  const role = h("select", { id: "st-role", class: "input" }, ROLES.map((r) => h("option", { value: r }, r)));
-  role.value = ROLES.includes(u.role) ? u.role : "Student";
-  const fields = [name, email];
+  const email = u.guest ? null : fieldBox("st-email", "Email address", emailError, { type: "email", autocomplete: "email", value: u.email });
+  const role = h("select", { id: "st-role", class: "input", "aria-describedby": "st-role-hint" }, ROLES.map((r) => h("option", { value: r }, r)));
+  role.value = roleOf();
+  const fields = [name, email].filter(Boolean);
+  const waiting = h("p", { class: "st-note", hidden: !u.newEmail }, u.newEmail ? emailWait(u.newEmail) : "");
 
-  const dirty = () => {
-    const cur = get().user;
-    return name.input.value.trim() !== cur.name || email.input.value.trim() !== (cur.email || "") || role.value !== (ROLES.includes(cur.role) ? cur.role : "Student");
-  };
+  const newEmail = () => email && email.input.value.trim().toLowerCase() !== get().user.email;
+  const dirty = () => name.input.value.trim() !== get().user.name || newEmail() || role.value !== roleOf();
   const actions = formActions(dirty, () => {
-    const cur = get().user;
-    name.input.value = cur.name;
-    email.input.value = cur.email || "";
-    role.value = ROLES.includes(cur.role) ? cur.role : "Student";
+    name.input.value = get().user.name;
+    if (email) email.input.value = get().user.email;
+    role.value = roleOf();
     fields.forEach((f) => f.clear());
     actions.sync();
   });
@@ -124,19 +122,29 @@ function accountPanel() {
     onsubmit: (e) => {
       e.preventDefault();
       if (!dirty() || !submitChecks(fields)) return;
-      const nameValue = name.input.value.trim(), emailValue = email.input.value.trim(), roleValue = role.value;
-      set((st) => { st.user = { ...st.user, name: nameValue, email: emailValue, role: roleValue }; });
-      actions.sync();
-      toast("Changes saved", "check");
+      busy(actions.save, async () => {
+        await saveUser({ name: name.input.value.trim(), role: role.value });
+        if (newEmail()) {
+          const to = email.input.value.trim();
+          await ask(db.auth.updateUser({ email: to }, { emailRedirectTo: HOME }));
+          waiting.textContent = emailWait(to);
+          waiting.hidden = false;
+          email.input.value = get().user.email;
+        }
+        actions.sync();
+        toast("Changes saved", "check");
+      }, oops);
     },
     oninput: () => actions.sync(),
     onchange: () => actions.sync(),
-  }, name.el, email.el,
-    h("label", { class: "field", for: "st-role" }, h("span", null, "Account role"), role),
+  }, name.el, email?.el, waiting,
+    h("div", { class: "au-field" }, h("label", { class: "field", for: "st-role" }, h("span", null, "Account role"), role),
+      h("p", { id: "st-role-hint", class: "small muted au-hint" }, "A label on your profile. To teach, create a class from the Dashboard.")),
     h("div", { class: "st-actions" }, actions.cancel, actions.save));
   actions.sync();
   return h("div", { class: "st-pane" }, form);
 }
+const emailWait = (to) => `We sent links to your current address and to ${to}. Open both to finish the change.`;
 
 /** Center crop to 256 px on white, as a JPEG small enough for local storage (about 20 KB). */
 async function squarePhoto(file) {
@@ -214,16 +222,11 @@ function profilePanel() {
     onsubmit: (e) => {
       e.preventDefault();
       if (!dirty()) return;
-      const text = bio.value.trim(), idx = pick, old = get().user.photo;
-      const saved = set((st) => { st.user = { ...st.user, bio: text, photo }; st.prefs.avatar = idx; });
-      if (!saved && photo && photo !== old) {
-        // a photo that doesn't fit would also block every later progress save, so put the old one back
-        set((st) => { st.user = { ...st.user, photo: old }; });
-        err.textContent = "This browser has no room to save the photo.";
-        return actions.sync();
-      }
-      actions.sync();
-      toast("Changes saved", "check");
+      busy(actions.save, async () => {
+        await saveUser({ bio: bio.value.trim(), photo, avatar: pick });
+        actions.sync();
+        toast("Changes saved", "check");
+      }, oops);
     },
   },
     h("div", { class: "st-avatar-row" }, holder, h("div", { class: "st-photo" }, h("div", { class: "row" }, upload, remove, file), colors, err)),
@@ -235,17 +238,13 @@ function profilePanel() {
 }
 
 function notifyPanel() {
-  const prefs = get().prefs.notify || {};
-  let turn = 0;
-  const sample = () => {
-    const on = SAMPLE_NOTES.filter(([key]) => (get().prefs.notify || {})[key] !== false);
-    if (!on.length) return toast("Every notification is off", "bell");
-    const [, text, ic] = on[turn++ % on.length];
-    toast(`Sample: ${text}`, ic);
-  };
+  const recent = h("div");
+  const list = () => load(recent, notices, (all) => all.length
+    ? h("ul", { class: "st-news" }, all.slice(0, 8).map((n) => h("li", null, h("a", { href: n.href }, icon(n.icon), h("span", { class: "st-row-text" }, h("span", { class: "st-row-title" }, n.text), h("span", { class: "small muted" }, new Date(n.at).toLocaleDateString("en", { month: "long", day: "numeric" })))))))
+    : h("p", { class: "muted" }, "Nothing new right now."), explain);
+  list();
   return h("div", { class: "st-pane" },
-    h("p", { class: "st-note" }, "These choices are saved, but VGRAPHIQ can't send notifications yet. Try a sample to see how one looks."),
-    h("div", null, h("button", { class: "btn sm", type: "button", onclick: sample }, icon("bell"), "Show a sample")),
+    h("section", { class: "st-group", "aria-labelledby": "st-h-news" }, h("h2", { id: "st-h-news" }, "Recent"), recent),
     NOTIFY.map(([title, lede, rows], g) => h("section", { class: "st-group", "aria-labelledby": `st-g${g}` },
       h("h2", { id: `st-g${g}` }, title),
       h("p", { class: "small muted" }, lede),
@@ -253,29 +252,33 @@ function notifyPanel() {
         icon(ic),
         h("span", { class: "st-row-text" }, h("span", { class: "st-row-title" }, name), h("span", { class: "small muted" }, desc)),
         h("input", {
-          type: "checkbox", class: "switch", checked: prefs[key] !== false,
-          onchange: (e) => {
-            const on = e.target.checked;
-            set((st) => { st.prefs.notify = { ...(st.prefs.notify || {}), [key]: on }; });
-            toast("Preference saved", "check");
+          type: "checkbox", class: "switch", checked: get().user.notify?.[key] !== false,
+          onchange: async ({ target }) => {
+            const on = target.checked;
+            try { await saveUser({ notify: { ...get().user.notify, [key]: on } }); toast("Preference saved", "check"); list(); }
+            catch (e) { target.checked = !on; oops(e); }
           },
-        }))))));
+        }))))),
+    h("p", { class: "small muted" }, "Messages show while VGRAPHIQ is open. It doesn't send emails about these."));
+}
+
+/** One line, one button, and a second step before anything is removed. */
+function danger(text, label, question, yes, work, gate) {
+  const open = h("button", { class: "btn st-erase", type: "button", onclick: () => { line.replaceWith(step); (gate?.input || no).focus(); } }, icon("trash"), label);
+  const no = h("button", { class: "btn quiet", type: "button", onclick: () => { step.replaceWith(line); open.focus(); } }, "Cancel");
+  const go = h("button", { class: "btn danger", type: "button", onclick: () => { if (!gate || submitChecks([gate])) busy(go, work, oops); } }, yes);
+  const line = h("div", { class: "st-line" }, h("p", { class: "muted" }, text), open);
+  const step = h("div", { class: "st-confirm", role: "group", "aria-label": label }, h("p", { class: "st-warn" }, question), gate?.el, h("div", { class: "row" }, go, no));
+  return line;
 }
 
 function privacyPanel() {
-  const erase = h("button", { class: "btn st-erase", type: "button" }, icon("trash"), "Erase all progress");
-  const keep = h("button", { class: "btn quiet", type: "button", onclick: () => { confirm.hidden = true; erase.hidden = false; erase.focus(); } }, "Keep my progress");
-  const confirm = h("div", { class: "st-confirm", hidden: true, role: "group", "aria-label": "Confirm erase" },
-    h("p", { class: "st-warn" }, "Erase everything? This can't be undone."),
-    h("div", { class: "row" },
-      h("button", { class: "btn danger", type: "button", onclick: () => { wipe(); sessionStorage.removeItem("vgraphiq:next"); location.hash = "#/login"; } }, "Erase"),
-      keep));
-  erase.addEventListener("click", () => { erase.hidden = true; confirm.hidden = false; keep.focus(); });
-
+  const guest = isGuest(), email = get().user.email;
   const download = h("button", {
     class: "btn", type: "button",
     onclick: () => {
-      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), data: get() }, null, 2)], { type: "application/json" });
+      const { user: { id, seenAt, inClass, hasPassword, ...user }, base, ...data } = get();
+      const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), user, ...data }, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = h("a", { href: url, download: "vgraphiq-progress.json", hidden: true });
       document.body.append(a);
@@ -286,31 +289,35 @@ function privacyPanel() {
     },
   }, icon("download"), "Download my data");
 
+  const leave = h("div", { class: "row" });
   const logout = h("button", {
     class: "btn", type: "button",
-    onclick: () => {
-      // A guest is never parked as the device profile, so logging out as a guest keeps the real one.
-      set((st) => { if (st.user && !st.user.guest) st.prefs.lastUser = st.user; st.user = null; });
-      location.hash = "#/login";
-    },
+    onclick: () => busy(logout, async () => {
+      if (await logOut()) location.hash = "#/login";
+      else leave.replaceChildren(h("span", { class: "small" }, "Some work hasn't been saved to your account and would be lost."), h("button", { class: "btn danger sm", type: "button", onclick: async () => { await logOut(true); location.hash = "#/login"; } }, "Log out anyway"), h("button", { class: "btn quiet sm", type: "button", onclick: () => leave.replaceChildren(logout) }, "Stay"));
+    }, oops),
   }, icon("logout"), "Log out");
+  leave.append(logout);
 
   return h("div", { class: "st-pane" },
-    securitySection(),
-    privacyPrefs(),
+    guest ? h("p", { class: "st-note" }, "You're using VGRAPHIQ as a guest. ", h("a", { href: "#/register" }, "Create an account"), " to keep your progress, hand in files and join a class.") : [securitySection(), privacyPrefs()],
     h("section", { class: "st-group", "aria-labelledby": "st-h-store" },
       h("h2", { id: "st-h-store" }, "What is stored, and where"),
-      h("ul", { class: "st-list" },
-        h("li", null, "Your name, email, role, bio, photo and avatar color, in this browser's local storage."),
-        h("li", null, "Lesson steps, quiz answers, game scores, reflections, and the names and sizes of transfer files you record. The files themselves are not kept."),
-        h("li", null, "Demo settings: the dates you changed the password and turned on two-factor, the sample devices you signed out, and your privacy choices. Passwords and codes are never kept."),
-        h("li", null, "There is no server, so nothing leaves this device."))),
+      guest ? h("p", null, "Your steps, scores, answers and notes, in this browser only.") : h("ul", { class: "st-list" },
+        h("li", null, "Your name, email, role, bio, photo and settings."),
+        h("li", null, "Lesson steps, self-check results, game scores, practice days and reflections."),
+        h("li", null, "The files you hand in, which only you and your class instructor can open."),
+        h("li", null, "The devices you are signed in on, with their browser and network address."),
+        h("li", null, "All of it is in VGRAPHIQ's database. A copy stays in this browser while you are logged in, and is removed when you log out."))),
     h("section", { class: "st-group", "aria-labelledby": "st-h-data" },
       h("h2", { id: "st-h-data" }, "Your data"),
-      h("div", { class: "st-line" }, h("p", { class: "muted" }, "A JSON file with everything listed above."), download),
-      h("div", { class: "st-line" }, h("p", { class: "muted" }, "Keeps your progress on this device. Log in again to continue."), logout),
-      h("div", { class: "st-line" }, h("p", { class: "muted" }, "Removes everything listed above from this browser."), erase),
-      confirm));
+      h("div", { class: "st-line" }, h("p", { class: "muted" }, "A JSON file with your profile, progress, notes and a list of your files."), download),
+      h("div", { class: "st-line" }, h("p", { class: "muted" }, guest ? "Your guest progress stays in this browser." : "Your progress is safe in your account."), leave),
+      danger(guest ? "Removes your progress from this browser." : "Removes your progress and handed-in files from your account.", "Erase all progress", "Erase everything? This can't be undone.", "Erase",
+        async () => { await eraseProgress(); toast("Progress erased", "check"); location.hash = "#/dashboard"; }),
+      guest ? null : danger("Removes your account, your files, and any class you teach.", "Delete account", "This deletes everything for good. Type your email to confirm.", "Delete my account",
+        async () => { await deleteAccount(); location.hash = "#/login"; },
+        fieldBox("st-del", "Your email", (v) => (v.trim().toLowerCase() === email?.toLowerCase() ? "" : "That isn't the email on this account."), { type: "email", autocomplete: "off" }))));
 }
 
 function helpPanel() {

@@ -1,44 +1,65 @@
-// One local record of the learner. Every percentage, lock, badge and streak in the app is derived from it.
+// The learner's record. Every percentage, lock, badge and streak in the app is derived from it.
+// It lives in memory and in localStorage, one slot per account, so one person's record never mixes with another's.
+// js/sync.js listens for changes and keeps the database up to date.
 import { MODULES } from "./content/index.js";
+import { empty } from "./sync-core.js";
 
-const KEY = "vgraphiq:v1";
-const blank = () => ({ user: null, done: {}, best: {}, quiz: {}, notes: {}, files: {}, days: [], prefs: {} });
+const PREFIX = "vgraphiqlive:";
+export const GUEST = "guest";
+const blank = () => ({ user: null, ...empty(), files: {} });
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 
 const num = Number.isFinite, text = (v) => typeof v === "string";
-const VALID = { done: num, best: num, notes: text, prefs: () => true, quiz: (v) => isObj(v) && num(v.right) && num(v.total), files: (v) => isObj(v) && text(v.name) && num(v.size) };
-
-const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
-/** The name is required; a damaged photo or demo record is dropped and the rest of the profile kept. */
-function cleanUser(u) {
-  if (!isObj(u) || !text(u.name)) return null;
-  const { photo, demo, ...out } = u;
-  if (text(photo) && PHOTO.test(photo)) out.photo = photo;
-  if (isObj(demo)) out.demo = { passwordAt: num(demo.passwordAt) ? demo.passwordAt : null, twoFactorAt: num(demo.twoFactorAt) ? demo.twoFactorAt : null, out: Array.isArray(demo.out) ? demo.out : [], privacy: isObj(demo.privacy) ? demo.privacy : {} };
-  return out;
-}
+const VALID = { done: num, best: num, notes: text, quiz: (v) => isObj(v) && num(v.right) && num(v.total) && v.total > 0, files: (v) => isObj(v) && text(v.name) && num(v.size) };
 
 /** Accept only the shape we wrote; anything else in storage falls back to a blank record. */
 export function clean(raw) {
   const out = blank();
   if (!isObj(raw)) return out;
-  out.user = cleanUser(raw.user);
+  if (isObj(raw.user) && text(raw.user.name)) out.user = raw.user;
   for (const [k, ok] of Object.entries(VALID)) if (isObj(raw[k])) out[k] = Object.fromEntries(Object.entries(raw[k]).filter(([, v]) => ok(v)));
-  if (out.prefs.lastUser) out.prefs.lastUser = cleanUser(out.prefs.lastUser);
   if (Array.isArray(raw.days)) out.days = raw.days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d));
   return out;
 }
 
-let state;
-try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch { state = blank(); }
+const read = (name) => { try { return JSON.parse(localStorage.getItem(PREFIX + name)); } catch { return null; } };
+const listeners = new Set();
+let slot = null, state = blank(), base = empty();
+/** Returns false when the browser refused to save. An account still syncs; a guest's work lasts until the tab closes. */
+function save() {
+  if (!slot) return true;
+  try { localStorage.setItem(PREFIX + slot, JSON.stringify({ ...state, base })); return true; } catch { return false; }
+}
 
 export const get = () => state;
-/** Returns false when the browser refused to save, for example because storage is full. */
+export const slotId = () => slot;
+export const progress = ({ done, best, quiz, notes, days } = state) => ({ done, best, quiz, notes, days });
+/** What the server had when we last spoke to it. */
+export const synced = () => base;
+export const onChange = (fn) => listeners.add(fn);
+
 export function set(change) {
   change(state);
-  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; /* the session still works, it just won't persist */ }
+  const ok = save();
+  listeners.forEach((fn) => fn());
+  return ok;
 }
-export function wipe() { state = blank(); set(() => {}); }
+/** Open an account's slot, or the guest's. Returns true when it already held a profile. */
+export function open(name) {
+  const raw = read(name);
+  slot = name; state = clean(raw); base = progress(clean(raw?.base));
+  return !!state.user;
+}
+/** Leave the slot. `forget` also removes it from this browser, which a shared computer needs. */
+export function close(forget) {
+  if (forget && slot) localStorage.removeItem(PREFIX + slot);
+  slot = null; state = blank(); base = empty();
+}
+/** Take the server's copy. Does not count as a change. */
+export function adopt(next, remote) { state = { ...state, ...next }; base = remote; save(); }
+export const peek = (name) => clean(read(name));
+export const forget = (name) => localStorage.removeItem(PREFIX + name);
+export function wipe() { state = { ...blank(), user: state.user }; base = empty(); save(); }
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 

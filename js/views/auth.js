@@ -1,15 +1,18 @@
-// Log in and register: one view, two tabs. Switching tabs repaints in place, so the route never remounts.
+// Everything before the app opens: log in, register, forgotten password, two-factor code, new password.
+// One view; moving between them repaints in place, so the route never remounts.
 // Also exports the small helpers settings and the dashboard share: avatars, validators, the field builder and Save/Cancel.
-import { h, s, icon } from "../ui.js";
-import { get, set } from "../store.js";
+import { h, s, icon, toast, busy } from "../ui.js";
+import { get } from "../store.js";
+import { explain, google } from "../cloud.js";
+import { logIn, register, resend, sendReset, enterCode, finishReset, withGoogle, beGuest, logOut, goNext, takeNotice, needsPassword } from "../session.js";
 import { mark, wordmark } from "../logo.js";
 
-// Six brand colour pairs, all from tokens. The chosen index lives in prefs.avatar.
+// Six brand colour pairs, all from tokens. The chosen index is saved with the profile.
 export const AVATAR_NAMES = ["Gold", "Coral", "Peach", "Rose", "Amber", "Steel"];
 const PAIRS = [["gold", "amber"], ["pink", "coral"], ["cream", "orange"], ["pink", "gold"], ["amber", "orange"], ["steel", "gold"]];
 
-export const avatarIndex = (prefs = get().prefs) => {
-  const n = Number(prefs?.avatar);
+export const avatarIndex = (u = get().user) => {
+  const n = Number(u?.avatar);
   return Number.isInteger(n) && n >= 0 && n < PAIRS.length ? n : 0;
 };
 export const avatarStyle = (i) => ({ "--a": `var(--${PAIRS[i][0]})`, "--b": `var(--${PAIRS[i][1]})` });
@@ -23,13 +26,15 @@ export const nameError = (v) => {
 };
 export const emailError = (v) => {
   const t = v.trim();
-  return t && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? "Enter an email like name@example.com, or leave it empty." : "";
+  return t && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? "Enter an email like name@example.com." : t ? "" : "Enter your email address.";
 };
+export const MIN_PASSWORD = 10;
+export const passwordError = (v) => ([...v].length < MIN_PASSWORD ? `Use ${MIN_PASSWORD} characters or more.` : new TextEncoder().encode(v).length > 72 ? "Use a shorter password, 72 characters at most." : "");
 
 /** A labelled text input with its own error line. Errors show only after the first submit, then on every input. */
 export function fieldBox(id, label, check, opts = {}) {
-  const errId = id + "-err";
-  const input = h("input", { id, class: "input", type: opts.type || "text", autocomplete: opts.autocomplete, value: opts.value ?? "", "aria-describedby": errId });
+  const errId = id + "-err", hintId = id + "-hint";
+  const input = h("input", { id, class: "input", type: opts.type || "text", autocomplete: opts.autocomplete, value: opts.value ?? "", inputmode: opts.inputmode, "aria-describedby": opts.hint ? `${hintId} ${errId}` : errId });
   const err = h("p", { class: "err", id: errId });
   const f = {
     input, touched: false,
@@ -42,7 +47,7 @@ export function fieldBox(id, label, check, opts = {}) {
     clear() { f.touched = false; err.textContent = ""; input.setAttribute("aria-invalid", "false"); },
   };
   input.addEventListener("input", () => { if (f.touched) f.check(); });
-  f.el = h("div", { class: "au-field" }, h("label", { class: "field", for: id }, h("span", null, label), input), err);
+  f.el = h("div", { class: "au-field" }, h("label", { class: "field", for: id }, h("span", null, label), input), opts.hint ? h("p", { id: hintId, class: "small muted au-hint" }, opts.hint) : null, err);
   return f;
 }
 
@@ -62,22 +67,6 @@ export function formActions(dirty, onCancel) {
   return { save, cancel, sync: () => save.setAttribute("aria-disabled", dirty() ? "false" : "true") };
 }
 
-/** The saved profile on this device: the signed-in user, or the one parked under prefs.lastUser at sign-out. */
-export function savedProfile() {
-  const p = get().user || get().prefs.lastUser;
-  if (!p || typeof p.name !== "string" || !p.name.trim()) return null;
-  const str = (v) => (typeof v === "string" ? v : "");
-  return { name: p.name.trim(), email: str(p.email), bio: str(p.bio), role: str(p.role) || "Student", photo: p.photo, demo: p.demo };
-}
-
-/** After a successful sign-in: back to where the gate sent the learner, else home. */
-export function goNext() {
-  const next = sessionStorage.getItem("vgraphiq:next");
-  sessionStorage.removeItem("vgraphiq:next");
-  const ok = next && next.startsWith("#/") && !/^#\/(login|register)(\/|$)/.test(next);
-  location.hash = ok ? next : "#/";
-}
-
 const G = [
   ["#4285F4", "M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z"],
   ["#34A853", "M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z"],
@@ -86,92 +75,117 @@ const G = [
 ];
 const googleG = () => s("svg", { class: "au-g", viewBox: "0 0 48 48", "aria-hidden": "true" }, G.map(([fill, d]) => s("path", { fill, d })));
 
+const VIEWS = { login: loginBody, register: registerBody, forgot: forgotBody, code: codeBody, reset: resetBody };
+const TITLES = { login: "Log in", register: "Register", forgot: "Reset your password", code: "Two-factor code", reset: "New password" };
+
 export default function auth(params) {
   const ind = h("span", { class: "au-ind", "aria-hidden": "true" });
   const tabLinks = [h("a", { class: "au-tab", href: "#/login" }, "Log in"), h("a", { class: "au-tab", href: "#/register" }, "Register")];
+  const tabs = h("nav", { class: "au-tabs", "aria-label": "Log in or register" }, tabLinks, ind);
   const body = h("div", { class: "au-body" });
   const el = h("div", { class: "au" },
     h("aside", { class: "au-brand" }, mark("big"), wordmark("au-word")),
-    h("div", { class: "au-main" }, h("nav", { class: "au-tabs", "aria-label": "Log in or register" }, tabLinks, ind), body));
+    h("div", { class: "au-main" }, tabs, body));
   let tab = null;
 
   const paint = (t) => {
     tab = t;
-    const reg = t === "register";
-    tabLinks.forEach((a, i) => (i === (reg ? 1 : 0) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
-    ind.style.transform = reg ? "translateX(100%)" : "translateX(0)";
-    body.replaceChildren(reg ? registerBody() : loginBody());
-    el.title = reg ? "Register" : "Log in";
+    const at = ["login", "register"].indexOf(t);
+    tabs.hidden = at < 0;
+    tabLinks.forEach((a, i) => (i === at ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+    ind.style.transform = at === 1 ? "translateX(100%)" : "translateX(0)";
+    body.replaceChildren(VIEWS[t]((next) => { body.replaceChildren(next); next.querySelector("h1")?.focus(); }));
+    el.title = TITLES[t];
   };
-
-  el.update = (p) => {
-    const t = p.tab === "register" ? "register" : "login";
-    if (t !== tab) paint(t);
-    return true;
-  };
-  paint(params.tab === "register" ? "register" : "login");
+  el.update = (p) => { if (p.tab !== tab || takeable()) paint(p.tab); return true; };
+  paint(params.tab);
   el.bare = true;
   return el;
 }
 
-function registerBody() {
-  const name = fieldBox("au-name", "Full name", nameError, { autocomplete: "name" });
-  const email = fieldBox("au-email", "Email (optional)", emailError, { type: "email", autocomplete: "email" });
-  const fields = [name, email];
-  const form = h("form", {
+let pending = "";
+/** A notice that arrived while this view was already open. */
+const takeable = () => { pending = takeNotice(); return !!pending; };
+const noticeLine = () => { const n = pending || takeNotice(); pending = ""; return n ? h("p", { class: "au-none", role: "status" }, n) : null; };
+const title = (text) => h("h1", { tabindex: -1 }, text);
+
+/** A form with one submit button and one line for what went wrong on the server. */
+function serverForm(fields, label, work) {
+  const btn = h("button", { class: "btn primary lg au-submit", type: "submit" }, label);
+  const err = h("p", { class: "err", role: "alert" });
+  return h("form", {
     class: "au-form", novalidate: true,
     onsubmit: (e) => {
       e.preventDefault();
-      if (!submitChecks(fields)) return;
-      const user = { name: name.input.value.trim(), email: email.input.value.trim(), bio: "", role: "Student" };
-      set((st) => { st.user = user; });
-      goNext();
+      err.textContent = "";
+      if (submitChecks(fields)) busy(btn, work, (x) => { err.textContent = explain(x); });
     },
-  }, name.el, email.el, h("button", { class: "btn primary lg au-submit", type: "submit" }, "Create profile"));
+  }, fields.map((f) => f.el), err, btn);
+}
 
-  return h("div", { class: "au-stack" },
-    h("h1", null, "Start learning"),
-    h("p", { class: "au-lede" }, "Make a profile for this browser. Your name shows on your dashboard."),
-    form,
-    guestButton(),
-    h("p", { class: "au-or" }, h("span", null, "or")),
-    googleRow(),
-    foot());
+function registerBody(swap) {
+  const name = fieldBox("au-name", "Full name", nameError, { autocomplete: "name" });
+  const email = fieldBox("au-email", "Email", emailError, { type: "email", autocomplete: "email" });
+  const pass = fieldBox("au-pass", "Password", passwordError, { type: "password", autocomplete: "new-password", hint: `${MIN_PASSWORD} characters or more.` });
+  const form = serverForm([name, email, pass], "Create account", async () => {
+    const to = email.input.value.trim();
+    if (await register(name.input.value.trim(), to, pass.input.value)) goNext();
+    else swap(checkEmail(to));
+  });
+  return h("div", { class: "au-stack" }, title("Start learning"),
+    h("p", { class: "au-lede" }, "Your progress follows you to any device."),
+    form, orRow());
+}
+
+function checkEmail(to) {
+  const again = h("button", { class: "btn", type: "button", onclick: () => busy(again, async () => { await resend(to); toast("Sent again", "check"); }, (e) => toast(explain(e), "info")) }, "Send it again");
+  return h("div", { class: "au-stack" }, title("Check your email"),
+    h("p", null, "We sent a link to ", h("strong", null, to), ". Open it to finish creating your account."),
+    h("p", { class: "small muted" }, "Nothing after a few minutes? Check your spam folder. If you already have an account with this email, log in instead."),
+    h("div", { class: "row" }, again, h("a", { class: "btn quiet", href: "#/login" }, "Log in")));
 }
 
 function loginBody() {
-  const p = savedProfile();
-  return h("div", { class: "au-stack" },
-    h("h1", null, "Welcome back"),
-    h("p", { class: "au-lede" }, p ? "Pick up where you left off." : "Your progress lives in the browser you learned with."),
-    p
-      ? h("button", {
-        class: "au-profile", type: "button",
-        onclick: () => { set((st) => { st.user = p; }); goNext(); },
-      }, avatar(p.name, avatarIndex(), "", p.photo), h("span", null, `Continue as ${p.name}`), icon("right"))
-      : h("p", { class: "au-none" }, "No profile on this device yet."),
-    !p && h("a", { class: "btn primary lg au-submit", href: "#/register" }, "Create a profile"),
-    guestButton(),
-    h("p", { class: "au-or" }, h("span", null, "or")),
-    googleRow(),
-    foot());
+  const email = fieldBox("au-email", "Email", emailError, { type: "email", autocomplete: "username" });
+  const pass = fieldBox("au-pass", "Password", (v) => (v ? "" : "Enter your password."), { type: "password", autocomplete: "current-password" });
+  return h("div", { class: "au-stack" }, title("Welcome back"), noticeLine(),
+    serverForm([email, pass], "Log in", async () => { await logIn(email.input.value.trim(), pass.input.value); goNext(); }),
+    h("a", { class: "au-link", href: "#/forgot" }, "Forgot your password?"),
+    orRow());
 }
 
-function guestButton() {
-  return h("button", {
-    class: "btn quiet au-guest", type: "button",
-    onclick: () => { set((st) => { st.user = { name: "Guest", email: "", bio: "", role: "Student", guest: true }; }); goNext(); },
-  }, "Continue as guest");
+function forgotBody(swap) {
+  const email = fieldBox("au-email", "Email", emailError, { type: "email", autocomplete: "username" });
+  return h("div", { class: "au-stack" }, title("Reset your password"),
+    h("p", { class: "au-lede" }, "We'll email you a link. Open it in this browser."),
+    serverForm([email], "Email me a link", async () => {
+      const to = email.input.value.trim();
+      await sendReset(to);
+      swap(h("div", { class: "au-stack" }, title("Check your email"),
+        h("p", null, "If ", h("strong", null, to), " has an account, a link is on its way. Open it in this browser."),
+        h("a", { class: "btn", href: "#/login" }, "Back to log in")));
+    }),
+    h("a", { class: "au-link", href: "#/login" }, "Back to log in"));
 }
 
-function googleRow() {
-  return h("div", { class: "au-google" },
-    h("button", {
-      class: "au-gbtn", type: "button", "aria-describedby": "au-g-state",
-      // marked as a guest, so logging out never replaces a real profile parked on this device
-      onclick: () => { set((st) => { st.user = { name: "Alex Rivera", email: "alex.rivera@example.com", bio: "", role: "Student", guest: true }; }); goNext(); },
-    }, googleG(), "Continue with Google"),
-    h("p", { id: "au-g-state", class: "au-g-state" }, "Demo: opens a sample profile, not a Google account"));
+function codeBody() {
+  const code = fieldBox("au-code", "6-digit code", (v) => (/^\d{6}$/.test(v.replace(/\s/g, "")) ? "" : "Type the 6 digits from your app."), { autocomplete: "one-time-code", inputmode: "numeric" });
+  return h("div", { class: "au-stack" }, title("Enter your code"),
+    h("p", { class: "au-lede" }, "Open your authenticator app and type the code for VGRAPHIQ."),
+    serverForm([code], "Continue", async () => { await enterCode(code.input.value.replace(/\s/g, "")); needsPassword() ? location.replace("#/reset") : goNext(); }),
+    h("button", { class: "au-link", type: "button", onclick: async () => { await logOut(true); location.replace("#/login"); } }, "Use a different account"));
 }
 
-const foot = () => h("p", { class: "au-foot" }, "Your progress is saved in this browser. No password needed.");
+function resetBody() {
+  const pass = fieldBox("au-pass", "New password", passwordError, { type: "password", autocomplete: "new-password", hint: `${MIN_PASSWORD} characters or more.` });
+  return h("div", { class: "au-stack" }, title("Choose a new password"),
+    h("p", { class: "au-lede" }, "Your other devices will be signed out."),
+    serverForm([pass], "Save password", async () => { await finishReset(pass.input.value); toast("Password changed", "check"); goNext(); }));
+}
+
+function orRow() {
+  const btn = google && h("button", { class: "au-gbtn", type: "button", onclick: () => busy(btn, withGoogle, (e) => toast(explain(e), "info")) }, googleG(), "Continue with Google");
+  return [h("p", { class: "au-or" }, h("span", null, "or")), btn,
+    h("button", { class: "btn quiet au-guest", type: "button", onclick: () => { beGuest(); goNext(); } }, "Continue as guest"),
+    h("p", { class: "au-foot" }, "A guest's progress stays in this browser only.")];
+}

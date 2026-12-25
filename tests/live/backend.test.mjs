@@ -122,6 +122,8 @@ test("merging keeps the better value and skips nonsense", async () => {
   const all = ok(await a.rpc("sync_progress", { p: { done: { "pen/l1/read": Date.now(), "x/y/z": 1, "pen/l1/drill": "soon" }, best: { harmony: 200, "color-match": 5000, "bezier/99": 5 }, quiz: { "pen/l1": { right: 1, total: 3 }, "pen/l2": 7 }, notes: { "pen/l3": 5 }, days: ["2026-12-02", "junk", "1999-01-01", null] } }));
   assert.equal(all.done["pen/l1/read"], t);
   assert.deepEqual([Object.keys(all.done).sort(), all.best, all.quiz, all.notes, all.days], [["pen/l1/drill", "pen/l1/read"], { harmony: 500 }, { "pen/l1": { right: 3, total: 3 } }, {}, ["2026-12-01", "2026-12-02"]]);
+  const b = await person("Tab");
+  failsWith(await b.rpc("sync_progress", { p: { user: a.me, best: { harmony: 700 } } }), /other_account/);
   for (const odd of [null, [], "x", { done: [], best: 3, days: {} }]) ok(await a.rpc("sync_progress", { p: odd }));
   assert.ok((await a.rpc("sync_progress", { p: { notes: { "pen/l3": "x".repeat(300000) } } })).error);
   ok(await a.rpc("erase_progress"));
@@ -163,8 +165,8 @@ test("signing out a device cuts it off at once", async () => {
 
 test("changing a password needs the current one", async () => {
   const a = await person("Pass"), next = randomUUID();
-  assert.ok((await a.auth.updateUser({ password: next })).error);
-  assert.ok((await a.auth.updateUser({ password: next, current_password: "wrong-password" })).error);
+  assert.equal((await a.auth.updateUser({ password: next })).error?.code, "current_password_required");
+  assert.equal((await a.auth.updateUser({ password: next, current_password: "wrong-password" })).error?.code, "current_password_invalid");
   assert.ok((await a.auth.updateUser({ password: "short", current_password: a.password })).error);
   ok(await a.auth.updateUser({ password: next, current_password: a.password }));
   await assert.rejects(signIn(a.email, a.password));

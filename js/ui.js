@@ -66,6 +66,8 @@ const ICONS = {
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9.500h.1",
   keyboard: "M3 6h18v12H3zM7 10h.1M11 10h.1M15 10h.1M7 14h10",
   target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  users: "M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7ZM2.500 20c.5-3.500 3-5.500 6.500-5.500s6 2 6.500 5.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.900c2 .7 3.200 2.500 3.500 5.100",
   logout: "M14 4H5v16h9M10 12h11m-4-4 4 4-4 4",
 };
 export const icon = (name) => s("svg", { class: "icon", viewBox: "0 0 24 24", "aria-hidden": "true" }, s("path", { d: ICONS[name] }));
@@ -75,6 +77,21 @@ export function toast(message, iconName) {
   document.getElementById("toasts").append(t);
   setTimeout(() => t.classList.add("out"), 3200);
   setTimeout(() => t.remove(), 3600);
+}
+
+/** Run `work` once for a button, showing that it is busy. `fail` gets the error. */
+export async function busy(btn, work, fail) {
+  if (btn.getAttribute("aria-busy") === "true" || btn.getAttribute("aria-disabled") === "true") return;
+  btn.setAttribute("aria-busy", "true");
+  try { return await work(); } catch (e) { console.warn(e?.code || e?.message); fail(e); } finally { btn.removeAttribute("aria-busy"); }
+}
+/** Fill `box` from the network, with a loading line and a way to try again. `render` returns nodes. */
+export async function load(box, work, render, explain) {
+  box.setAttribute("aria-busy", "true");
+  if (!box.childNodes.length) box.append(h("p", { class: "muted small" }, "Loading..."));
+  try { const data = await work(); box.replaceChildren(...[render(data)].flat(Infinity).filter(Boolean)); }
+  catch (e) { box.replaceChildren(h("p", { class: "muted" }, explain(e)), h("button", { class: "btn sm", type: "button", onclick: () => load(box, work, render, explain) }, "Try again")); }
+  finally { box.removeAttribute("aria-busy"); }
 }
 
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;

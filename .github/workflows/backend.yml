@@ -38,3 +38,17 @@ jobs:
           test -z "$(q "select table_name, privilege_type from information_schema.role_table_grants where table_schema='public' and grantee='anon'" | tee /dev/stderr)"
           test -z "$(q "select proname from pg_proc where pronamespace in ('public'::regnamespace,'private'::regnamespace) and prosecdef and not coalesce(proconfig::text like '%search_path%', false)" | tee /dev/stderr)"
       - run: node --test tests/live/backend.test.mjs
+      - name: Set up the app and a browser
+        run: |
+          node tools/configure.mjs "$SB_URL" "$SB_KEY"
+          npm i --no-save --no-audit --no-fund playwright@1.57.0
+          npx playwright install --with-deps --only-shell chromium
+          python3 tools/serve.py & sleep 1
+          curl -fsS http://127.0.0.1:4173/vgraphiq/ | grep -o "connect-src[^;]*"
+      - run: node --test tests/live/e2e.test.mjs
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: shots
+          retention-days: 3

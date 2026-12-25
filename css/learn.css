@@ -173,6 +173,8 @@ main:has(.lp) { padding-top: var(--s4); padding-bottom: var(--s6); }
 .lp-drop:focus-within { outline: 2.5px solid var(--anchor); outline-offset: 3px; }
 .lp-saved { display: grid; gap: var(--s2); justify-items: start; width: 100%; padding: var(--s4); border-radius: var(--r2); background: var(--sunken); }
 .lp-saved p { margin: 0; }
+.lp-dropzone[aria-busy=true] { opacity: .6; pointer-events: none; }
+.lp-feedback-note { overflow-wrap: anywhere; }
 
 /* self check */
 .lp-check { display: grid; gap: var(--s4); }

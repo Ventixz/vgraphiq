@@ -1,12 +1,14 @@
-// Dashboard: every number about the learner comes from the store. Only the classmates are made up, and labelled.
-import { h, s, icon, bar } from "../ui.js";
+// Dashboard: every number about the learner comes from the store, and the class board from the database.
+import { h, s, icon, bar, toast } from "../ui.js";
 import { MODULES } from "../content/index.js";
 import { get, nextUp, xp, streak, badges, moduleProgress, isDone, bezierPoints } from "../store.js";
 import { avatar, avatarIndex } from "./auth.js";
+import { sync, saved } from "../sync.js";
+import { isGuest, guestWork, takeGuestWork, dropGuestWork } from "../session.js";
+import { classBoard } from "./classroom.js";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const HEX = "50,4 93,27 93,73 50,96 7,73 7,27";
-const CLASSMATES = [["Mika Santos", 910, 3], ["Jared Cruz", 640, 5], ["Aliyah Reyes", 420, 1], ["Paolo Dizon", 180, 4]]; // name, XP, avatar color
 const pct = (v) => `${Math.round(v * 100)}%`;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const hasLessons = (m) => (m.lessons || []).some((l) => l.steps?.length);
@@ -51,12 +53,35 @@ function noteTitle(key) {
 
 export default function dashboard() {
   const el = h("div", { class: "wrap db" },
-    h("header", { class: "db-head" }, h("h1", null, "Dashboard"), h("p", { class: "muted" }, "Your numbers come from your progress in this browser.")),
+    h("header", { class: "db-head" }, h("h1", null, "Dashboard"), savedLine()),
+    guestOffer(),
     h("div", { class: "db-grid" },
       h("div", { class: "db-main" }, strip(), progress(), proficiencySection(), badgeSection()),
       h("div", { class: "db-side" }, streakSection(), tasks(), leaderboard(), notes())));
   el.title = "Dashboard";
   return el;
+}
+
+const SAVED = { saved: "Saved to your account.", saving: "Saving to your account...", offline: "Not saved to your account yet. It will be sent when the connection is back." };
+function savedLine() {
+  if (isGuest()) return h("p", { class: "muted" }, "You're a guest, so this stays in this browser. ", h("a", { href: "#/register" }, "Create an account"), " to keep it.");
+  const p = h("p", { class: "muted", role: "status" }, SAVED[saved()]);
+  const on = () => { if (p.isConnected) p.textContent = SAVED[saved()]; else sync.removeEventListener("status", on); };
+  requestAnimationFrame(() => { sync.addEventListener("status", on); on(); });
+  return p;
+}
+
+/** Someone practiced as a guest here before this account logged in. It may not be the same person, so ask. */
+function guestOffer() {
+  if (!guestWork()) return null;
+  const n = Object.keys(guestWork().done).length;
+  const done = (text) => { box.remove(); toast(text, "check"); };
+  const box = h("section", { class: "panel db-offer", "aria-label": "Guest progress" },
+    h("p", null, h("strong", null, "A guest practiced in this browser. "), `Was that you? ${n === 1 ? "1 step" : `${n} steps`} can move to your account.`),
+    h("div", { class: "row" },
+      h("button", { class: "btn dark sm", type: "button", onclick: () => { takeGuestWork(); done("Added to your account"); dispatchEvent(new Event("hashchange")); } }, "Add to my account"),
+      h("button", { class: "btn quiet sm", type: "button", onclick: () => { dropGuestWork(); done("Guest progress removed"); } }, "Not me, remove it")));
+  return box;
 }
 
 function strip() {
@@ -200,21 +225,14 @@ function tasks() {
 }
 
 function leaderboard() {
-  const u = get().user || { name: "" }, best = get().best;
+  const best = get().best;
   const rows = [
     ["Bézier points", bezierPoints() ? `${bezierPoints()} of 1000` : "Not played"],
     ["Color match", best["color-match"] ? `${best["color-match"]} of 1000` : "Not played"],
     ["Harmony", best.harmony ? `${best.harmony} of 800` : "Not played"],
   ];
-  const ranked = [...CLASSMATES, [u.name || "Learner", xp(), avatarIndex(), true]].sort((a, b) => b[1] - a[1]);
   return h("section", { class: "db-board db-sec", "aria-labelledby": "db-h-board" },
-    h("h2", { id: "db-h-board" }, "Leaderboard"),
-    h("ol", { class: "db-rank", "aria-label": "Rankings" }, ranked.map(([name, points, color, you], i) =>
-      h("li", { class: "db-rank-row" + (you ? " is-you" : "") },
-        h("span", { class: "db-rank-n num", "aria-hidden": "true" }, String(i + 1)),
-        avatar(name, color, "", you ? u.photo : null),
-        h("span", { class: "db-rank-name" }, name, you ? h("span", { class: "tag" }, "You") : null),
-        h("span", { class: "num" }, `${points} XP`)))),
-    h("p", { class: "db-honest small" }, "Your classmates here are samples. Your XP and best scores are real."),
+    h("h2", { id: "db-h-board" }, get().user?.className || "Leaderboard"),
+    classBoard(),
     h("dl", { class: "db-bests" }, rows.map(([k, v]) => [h("dt", null, k), h("dd", { class: "num" }, v)])));
 }

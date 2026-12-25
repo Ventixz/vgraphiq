@@ -223,6 +223,8 @@ create function public.sync_progress(p jsonb default '{}') returns jsonb languag
 declare me uuid := private.caller();
 begin
   if char_length(p::text) > 200000 then raise exception 'too_large' using errcode = '22023'; end if;
+  -- another tab may have logged in as someone else: never file one person's work under another
+  if p ->> 'user' <> me::text then raise exception 'other_account' using errcode = '22023'; end if;
 
   insert into public.steps (user_id, key, done_at)
     select me, e.key, least(to_timestamp(case when jsonb_typeof(e.value) = 'number' and e.value::numeric between 1.6e12 and 1e14 then e.value::numeric else extract(epoch from now()) * 1000 end / 1000), now())
