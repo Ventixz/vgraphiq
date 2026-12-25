@@ -1,8 +1,8 @@
 # VGRAPHIQ
 
-A web app for learning vector graphics by doing. You read a short lesson, play a drill until your hand knows it, then repeat the skill in real design software.
+A web app for learning vector graphics by doing. You read a short lesson, play a drill until your hand knows the move, then repeat it in real design software.
 
-It runs in the browser with no install, no build step and no server. Progress stays on the device.
+It's a static site, so there is nothing to install or build. Progress is saved in the browser you learn with.
 
 **Live:** <https://ventixz.github.io/vgraphiq/> · **Design:** [Figma file](https://www.figma.com/design/n4Kc07HJSlt1NvuhrWkem9)
 
@@ -19,7 +19,7 @@ It runs in the browser with no install, no build step and no server. Progress st
 
 In the Bézier game, a click places a corner and a drag pulls a smooth point. Hold Shift to constrain an angle and Alt to unlink the handles. Undo and redo use the usual shortcuts, and every modifier has a button for touch screens. You can also draw with the arrow keys and Enter.
 
-Lesson diagrams are live paths and color wheels. Pull a handle and the curve changes.
+The diagrams in the lessons work too: pull a handle and the curve changes.
 
 ## Run it
 
