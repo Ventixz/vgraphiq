@@ -1,0 +1,40 @@
+# Starts a real Supabase stack and runs the access tests against it. No hosted project or secret is involved.
+name: Backend
+on:
+  push:
+    paths: [supabase/**, js/**, css/**, index.html, tests/**, tools/**, package.json, .github/workflows/backend.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - run: npm test
+      - run: supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Read the local address and keys
+        run: |
+          supabase status -o env > sb.env
+          cut -d= -f1 sb.env
+          . ./sb.env
+          { echo "SB_URL=$API_URL"; echo "SB_KEY=${PUBLISHABLE_KEY:-$ANON_KEY}"; echo "SB_SECRET=${SECRET_KEY:-$SERVICE_ROLE_KEY}"; echo "DB_URL=$DB_URL"; } >> "$GITHUB_ENV"
+          rm sb.env
+      - name: Every table has row level security, and no function is open to everyone
+        run: |
+          q() { psql "$DB_URL" -AtXc "$1"; }
+          test -z "$(q "select relname from pg_class where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity" | tee /dev/stderr)"
+          test -z "$(q "select proname from pg_proc where pronamespace in ('public'::regnamespace,'private'::regnamespace) and has_function_privilege('anon', oid, 'execute')" | tee /dev/stderr)"
+          test -z "$(q "select table_name, privilege_type from information_schema.role_table_grants where table_schema='public' and grantee='anon'" | tee /dev/stderr)"
+          test -z "$(q "select proname from pg_proc where pronamespace in ('public'::regnamespace,'private'::regnamespace) and prosecdef and not coalesce(proconfig::text like '%search_path%', false)" | tee /dev/stderr)"
+      - run: node --test tests/live/backend.test.mjs

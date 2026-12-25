@@ -1,4 +1,7 @@
-reference/
-node_modules/
-.impeccable/
 *.log
+.env
+.impeccable/
+node_modules/
+reference/
+supabase/.branches/
+supabase/.temp/
