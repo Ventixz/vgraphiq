@@ -92,6 +92,12 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 **The move:** the card grows to fill the screen (420 ms), the logo folds up on the way (230 ms), acts for 900 ms, then shrinks into the module's header (460 ms). About 1.6 s in all, and any click or key skips it. Recorded at 1280 and 375 px wide, the slowest frame took 50 ms.
 **What broke:** the tile jumped from cream to gold on landing, because the big gradient and the small one don't match. The real tile now shows underneath while the big one fades for 220 ms. The new Log out button also ran past the edge at 320 and 720 px.
 
+## Color drill picture
+
+![Both color drills with the wheel, on desktop and phone, and a pen drill unchanged](process/15-color-drill.jpg)
+
+**What:** the color drills showed the pen nib. They now show a twelve-hue wheel with a complementary pair, redrawn as a vector from the owner's reference. The fills were sampled from it, from `#ff2600` at the top clockwise to `#d2298e`, with `#2e2e2e` for the line and rings.
+
 ## Takeaways
 
 1. Read a slide deck in full before choosing an architecture. 116 screens turned out to be two lessons' worth of repeated patterns, so the site is one lesson player fed by data.

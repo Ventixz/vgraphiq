@@ -265,7 +265,7 @@ export default function lessonView(params) {
       if (b != null) progress = `Best so far: ${b} points`;
     }
     return h("div", { class: "lp-drill" },
-      h("div", { class: "lp-drill-art" }, drillArt()),
+      h("div", { class: "lp-drill-art" }, drillArt(m)),
       h("div", { class: "lp-drill-copy stack" },
         h("h2", { tabindex: -1 }, st.name),
         h("p", null, rich(st.text)),
@@ -531,7 +531,19 @@ function stepPath(m, l, st) {
     })));
 }
 
-function drillArt() {
+const WHEEL = ["#ff2600", "#fb6312", "#f69f23", "#fac712", "#feef00", "#7fd200", "#00b500", "#00c2af", "#006fc4", "#3a48ba", "#7421b0", "#d2298e"];
+/** Twelve hues with a complementary pair picked out. */
+function wheelArt() {
+  const at = (deg, r) => [160 + r * Math.sin((deg * Math.PI) / 180), 100 - r * Math.cos((deg * Math.PI) / 180)].map((v) => v.toFixed(2)).join(" ");
+  const ink = { stroke: "#2e2e2e", "stroke-width": 2.6 };
+  return s("svg", { class: "lp-art", viewBox: "0 0 320 200", "aria-hidden": "true" },
+    WHEEL.map((fill, i) => s("path", { fill, d: `M160 100L${at(i * 30 - 15, 84)}A84 84 0 0 1 ${at(i * 30 + 15, 84)}Z` })),
+    s("path", { ...ink, d: `M${at(-30, 81)}L${at(150, 81)}` }),
+    [11, 5].map((i) => { const [cx, cy] = at(i * 30, 81).split(" "); return s("circle", { ...ink, cx, cy, r: 11.5, fill: WHEEL[i] }); }));
+}
+
+function drillArt(m) {
+  if (m.id === "color") return wheelArt();
   return s("svg", { class: "lp-art", viewBox: "0 0 320 200", "aria-hidden": "true" },
     s("path", { class: "lp-curve", d: "M28 164 C 96 36, 176 176, 292 40" }),
     s("path", { class: "lp-nib", d: "M150 150 Q 160 92 196 46 Q 232 92 242 150 Z" }),
