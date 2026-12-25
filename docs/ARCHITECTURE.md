@@ -11,6 +11,8 @@ Static site: HTML, CSS and ES modules. No build step, one bundled dependency (su
 | `css/base.css` | Reset, nav, buttons, panels, forms, tables, progress, selection box, route transitions, reduced motion |
 | `css/home.css` `learn.css` `pen.css` `color.css` `color-diagrams.css` `account.css` | One per area |
 | `js/app.js` | Routes, nav, view swapping, login gate |
+| `js/module-art.js` | The four emblems. `moduleArt(id)` builds one, `pose(svg, 0..1)` sets any moment of its act |
+| `js/module-intro.js` | Choosing a module: card to full screen, emblem act, then into the page header |
 | `js/ui.js` | `h`, `s`, `rich`, `icon`, `toast`, `bar`, `spring`, `calm`, `clamp` |
 | `js/store.js` `js/sync.js` `js/sync-core.js` `js/session.js` `js/cloud.js` `js/notices.js` | The record, saving it, and who is logged in |
 | `supabase/` | Schema, access rules, local settings |
@@ -88,6 +90,7 @@ Colour diagram names: `hsb` `tints-tones-shades` `temperature` `wheel` `simultan
 
 ## Motion rules
 
+- Choosing a module with a pointer plays a 1.6 s opening. The page loads underneath it. Any click or key skips it, and keyboard users and reduced motion never see it.
 - Feedback on press (`:active` scale .97). State changes 140 to 240 ms, panels and slides 300 to 420 ms, `var(--out)`; springs via `spring()` for anything dragged.
 - Animate `transform`, `opacity`, `clip-path`, `stroke-dashoffset`. Never layout properties in a loop.
 - Interruptible: use transitions or springs on anything a user can re-trigger; keyframes only for one-shot reveals.

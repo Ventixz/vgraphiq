@@ -88,6 +88,18 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 **How it was checked:** GitHub's runners start a full Supabase stack. 13 tests try to break the access rules and 12 drive the app in a browser with real email links. The screens above come from those runs.
 **What broke:** the "Saved to your account" line stopped updating because it registered itself before the page transition had attached it. A visitor with an expired link was sent to Register, where the message was not shown. An independent review found 12 more, among them a cached copy left on a remotely signed out computer and a "saved" message when the database had changed nothing. Each fix that can be tested has a test.
 
+## Module opening
+
+![Each emblem acting out its skill, folded to finished](process/13-emblem-acts.jpg)
+
+**What:** each module logo acts out what the module teaches. The nib clicks an anchor and pulls handles, the wheel fans open hue by hue, a block is dragged into an A by its corners, and a text frame is drawn and typed into.
+**How it was checked:** the last pose of each act was compared with the original logo, pixel by pixel. None differed.
+
+![Choosing Letter shaping, 12.5 frames per second](process/14-module-opening.jpg)
+
+**The move:** the card grows to fill the screen (420 ms), the logo folds up on the way (230 ms), acts for 900 ms, then shrinks into the module's header (460 ms). About 1.6 s in all, and any click or key skips it. Recorded at 1280 and 375 px wide, the slowest frame took 50 ms.
+**What broke:** the tile jumped from cream to gold on landing, because the big gradient and the small one don't match. The real tile now shows underneath while the big one fades for 220 ms. The new Log out button also ran past the edge at 320 and 720 px.
+
 ## Takeaways
 
 1. Read a slide deck in full before choosing an architecture. 116 screens turned out to be two lessons' worth of repeated patterns, so the site is one lesson player fed by data.
@@ -111,6 +123,9 @@ How a 116-screen Canva prototype became a working site, with what was measured, 
 
 17. Two GitHub Pages sites under one account share an origin. Give each its own storage key before publishing the second.
 18. A demo password form still gets real passwords typed into it. Say so on the form, turn off autofill, and store only the date.
+
+19. Write a logo animation as `pose(0..1)`. It can then play, reverse, freeze and be compared with the original art.
+20. Start an opening on the click and load the page under it, so the animation covers the wait instead of adding one.
 
 ## Rebuild the figures
 
